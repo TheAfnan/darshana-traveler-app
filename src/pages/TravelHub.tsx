@@ -28,12 +28,21 @@ const TravelHub: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<TourCategory>('all');
 
   const scrollToPackages = () => {
-    document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
+    const el = document.getElementById('packages');
+    if (el) {
+      const navOffset = 70;
+      const elementPosition = el.getBoundingClientRect().top;
+      const offsetPosition = elementPosition + window.pageYOffset - navOffset;
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
+    }
   };
 
   const handleSelectCategory = (category: TourCategory) => {
     setActiveCategory(category);
-    scrollToPackages();
+    setTimeout(scrollToPackages, 50);
   };
 
   return (
@@ -120,13 +129,17 @@ const TravelHub: React.FC = () => {
         </div>
 
         {/* Bottom Scroll Indicator */}
-        <div 
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 text-stone-300 flex flex-col items-center gap-1 opacity-90 hover:opacity-100 transition cursor-pointer" 
+        <button 
+          type="button"
+          aria-label="Scroll to Explore Packages"
           onClick={scrollToPackages}
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 text-amber-300 flex flex-col items-center gap-1 opacity-90 hover:opacity-100 hover:scale-105 transition-all cursor-pointer z-20 bg-black/40 hover:bg-black/70 px-5 py-2 rounded-full border border-amber-400/40 backdrop-blur-md shadow-lg" 
         >
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-amber-300 drop-shadow-sm">Explore Packages</span>
-          <ChevronDown size={16} className="animate-bounce text-amber-400" />
-        </div>
+          <span className="text-[11px] uppercase tracking-widest font-bold drop-shadow-sm flex items-center gap-1.5">
+            <span>Explore Packages</span>
+            <ChevronDown size={14} className="animate-bounce text-amber-400" />
+          </span>
+        </button>
       </div>
 
       {/* 2. MAIN FOCUSED CONTENT SECTIONS */}

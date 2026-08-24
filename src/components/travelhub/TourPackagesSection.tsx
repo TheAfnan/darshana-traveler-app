@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Clock, 
   Hotel, 
@@ -15,7 +16,8 @@ import {
   ArrowRight, 
   Check, 
   Compass, 
-  Utensils
+  Utensils,
+  ExternalLink
 } from 'lucide-react';
 import nainitalLakeImg from '../../images/nainital-lake.jpg';
 
@@ -844,6 +846,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   const [customerName, setCustomerName] = useState<string>('');
   const [customerEmail, setCustomerEmail] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
+  const [bookingError, setBookingError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [bookingConfirmed, setBookingConfirmed] = useState<boolean>(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string>('');
@@ -870,16 +873,18 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
   const handleOpenBooking = (pkg: TourPackage) => {
     setBookingPackage(pkg);
+    setBookingError('');
     setBookingConfirmed(false);
     setSelectedItineraryPackage(null);
   };
 
   const handleConfirmBooking = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName || !customerEmail || !customerPhone) {
-      alert('Please fill in your contact information to reserve the package.');
+    if (!customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
+      setBookingError('Please enter your full name, email, and phone number.');
       return;
     }
+    setBookingError('');
 
     setIsSubmitting(true);
     setTimeout(() => {
@@ -1292,10 +1297,15 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 outline-none focus:border-amber-600 focus:bg-white text-xs"
-                      required
-                    />
                   </div>
                 </div>
+
+                {bookingError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                    <XCircle size={15} className="shrink-0" />
+                    <span>{bookingError}</span>
+                  </div>
+                )}
 
                 {/* Live Invoice Summary & CTA */}
                 <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">

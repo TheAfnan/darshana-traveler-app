@@ -20,9 +20,14 @@ export const getApiKey = (): string => {
 
 export const setCustomApiKey = (key: string): void => {
   if (key && key.trim()) {
-    localStorage.setItem('darshana_gemini_api_key', key.trim());
+    const cleanKey = key.trim();
+    if (cleanKey.startsWith('gsk_')) {
+      localStorage.setItem('darshana_groq_api_key', cleanKey);
+    }
+    localStorage.setItem('darshana_gemini_api_key', cleanKey);
   } else {
     localStorage.removeItem('darshana_gemini_api_key');
+    localStorage.removeItem('darshana_groq_api_key');
   }
 };
 
@@ -149,10 +154,23 @@ Here are some popular topics I can help you with:
 - 🛡️ **Safety & Helplines**: 24/7 tourist helpline numbers, police contacts, and safe travel practices.`;
 }
 
+import { getGroqChatResponse } from './groqService';
+
 // ----------------------------------------------
 // 1️⃣ FUNCTION → Chatbot reply for Assistant & YatraShayak
 // ----------------------------------------------
 export async function getChatResponse(history: any[], userInput: string, lang: 'en' | 'hi' = 'en'): Promise<string> {
+  // 1. Try Ultra-Fast Groq Cloud LLM
+  try {
+    const groqReply = await getGroqChatResponse(history, userInput, lang);
+    if (groqReply && groqReply.trim()) {
+      return groqReply.trim();
+    }
+  } catch (groqErr) {
+    console.warn("Groq AI attempt note:", groqErr);
+  }
+
+  // 2. Fallback to Google Gemini
   const apiKey = getApiKey();
 
   const systemInstruction = `You are "Sarthi" (सारथी), the official AI Cultural Travel Companion for DarShana India.
