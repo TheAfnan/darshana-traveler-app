@@ -1,4 +1,8 @@
 export async function api(action: string, data = {}) {
+  if (import.meta.env.VITE_BOOKING_MODE === "browser") {
+    const { browserReservation } = await import("./browserReservations");
+    return browserReservation(action, data);
+  }
   const r = await fetch("/reservations", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Darshana": "1" },

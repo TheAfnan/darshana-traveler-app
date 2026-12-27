@@ -114,8 +114,11 @@ export function Book({ history = false }) {
         </Link>
       </div>
       <p className="notice">
-        Demo inventory · No payment or real ticket. Reservations are linked to
-        this browser. Use a sample name.
+        Demo inventory · No payment or real ticket.{" "}
+        {import.meta.env.VITE_BOOKING_MODE === "browser"
+          ? "Availability and reservations are saved only in this browser."
+          : "Reservations are linked to this browser."}{" "}
+        Use a sample name.
       </p>
       {history ? (
         <>

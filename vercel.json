@@ -1,4 +1,4 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "VITE_BOOKING_MODE=browser npm run build",
   "outputDirectory": "dist"
 }
