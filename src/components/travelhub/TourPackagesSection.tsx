@@ -1297,6 +1297,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 outline-none focus:border-amber-600 focus:bg-white text-xs"
+                    />
                   </div>
                 </div>
 
