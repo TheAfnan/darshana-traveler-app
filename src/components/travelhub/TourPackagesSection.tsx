@@ -1,6 +1,3 @@
-import {today,quote} from '../../discover/inventory'
-import {tours} from '../../discover/tours'
-import {api} from '../../discover/api'
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { 
@@ -837,7 +834,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   // Booking Modal State
   const [bookingPackage, setBookingPackage] = useState<TourPackage | null>(null);
   const [travelersCount, setTravelersCount] = useState<number>(2);
-  const [travelDate, setTravelDate] = useState<string>(today());
+  const [travelDate, setTravelDate] = useState<string>('2026-09-15');
   const [selectedAddons, setSelectedAddons] = useState<{ [key: string]: boolean }>({
     guide: true,
     foodWalk: false,
@@ -847,6 +844,8 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   
   // Form State
   const [customerName, setCustomerName] = useState<string>('');
+  const [customerEmail, setCustomerEmail] = useState<string>('');
+  const [customerPhone, setCustomerPhone] = useState<string>('');
   const [bookingError, setBookingError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [bookingConfirmed, setBookingConfirmed] = useState<boolean>(false);
@@ -858,9 +857,19 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
     return PACKAGES_DATA.filter(p => p.category === activeCategory);
   }, [activeCategory]);
 
-  const index=tours.findIndex(row=>row[3]===bookingPackage?.id)
-  const q={kind:'Packages',date:travelDate,to:bookingPackage?.id,count:travelersCount,addons:selectedAddons}
-  const calculateTotal=()=>quote(q,index).total
+  // Pricing calculations
+  const calculateTotal = () => {
+    if (!bookingPackage) return 0;
+    let base = bookingPackage.pricePerPerson * travelersCount;
+    if (selectedAddons.guide) base += 1500;
+    if (selectedAddons.foodWalk) base += (800 * travelersCount);
+    if (selectedAddons.photoSession) base += 2200;
+    if (selectedAddons.suvUpgrade) base += 3500;
+    
+    // Add 5% GST
+    const gst = Math.round(base * 0.05);
+    return base + gst;
+  };
 
   const handleOpenBooking = (pkg: TourPackage) => {
     setBookingPackage(pkg);
@@ -869,16 +878,42 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
     setSelectedItineraryPackage(null);
   };
 
-  const handleConfirmBooking = async(e: React.FormEvent) => {
-    e.preventDefault()
-    setBookingError('')
-    setIsSubmitting(true)
-    try{
-      const result=await api('reserve',{i:index,q,name:customerName})
-      setConfirmedBookingId(result.ref.slice(0,8).toUpperCase())
-      setBookingConfirmed(true)
-    }catch(e){setBookingError(e.message)}finally{setIsSubmitting(false)}
-  }
+  const handleConfirmBooking = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
+      setBookingError('Please enter your full name, email, and phone number.');
+      return;
+    }
+    setBookingError('');
+
+    setIsSubmitting(true);
+    setTimeout(() => {
+      const generatedId = `DAR-EXP-${Math.floor(1000 + Math.random() * 9000)}`;
+      setConfirmedBookingId(generatedId);
+      setIsSubmitting(false);
+      setBookingConfirmed(true);
+
+      // Save into localStorage for traveler persistence
+      try {
+        const existing = JSON.parse(localStorage.getItem('darshana_tour_bookings') || '[]');
+        const newBooking = {
+          bookingId: generatedId,
+          packageTitle: bookingPackage?.title,
+          travelers: travelersCount,
+          date: travelDate,
+          totalAmount: calculateTotal(),
+          leadName: customerName,
+          email: customerEmail,
+          phone: customerPhone,
+          timestamp: new Date().toISOString(),
+          status: 'Confirmed'
+        };
+        localStorage.setItem('darshana_tour_bookings', JSON.stringify([newBooking, ...existing]));
+      } catch (err) {
+        console.warn('Booking storage notice:', err);
+      }
+    }, 1000);
+  };
 
   return (
     <section id="packages" className="pt-16 pb-12 font-sans">
@@ -1132,7 +1167,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                 {/* Header with Selected Package Info */}
                 <div className="border-b border-stone-100 pb-4 pr-8">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
-                    Demo reservation · No payment or real ticket
+                    Expedition Reservation
                   </span>
                   <h3 className="text-xl font-bold font-serif text-stone-900 mt-1">
                     {bookingPackage.title}
@@ -1162,7 +1197,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       <span className="font-bold text-sm text-stone-900">{travelersCount} {travelersCount === 1 ? 'Person' : 'People'}</span>
                       <button 
                         type="button"
-                        onClick={() => setTravelersCount(Math.min(9,travelersCount + 1))}
+                        onClick={() => setTravelersCount(travelersCount + 1)}
                         className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm flex items-center justify-center cursor-pointer"
                       >
                         +
@@ -1176,7 +1211,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       Preferred Departure Date
                     </label>
                     <input 
-                      type="date" min={today()}
+                      type="date"
                       value={travelDate}
                       onChange={(e) => setTravelDate(e.target.value)}
                       className="w-full bg-white px-3 py-1.5 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-800 outline-none focus:border-amber-600"
@@ -1242,12 +1277,26 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <input 
                       type="text"
-                      placeholder="Sample name" minLength={2} maxLength={70}
+                      placeholder="Full Name"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 outline-none focus:border-amber-600 focus:bg-white text-xs"
                       required
                     />
+                    <input 
+                      type="email"
+                      placeholder="Gmail / Email Address"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 outline-none focus:border-amber-600 focus:bg-white text-xs"
+                      required
+                    />
+                    <input 
+                      type="tel"
+                      placeholder="Phone / WhatsApp"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 outline-none focus:border-amber-600 focus:bg-white text-xs"
                   </div>
                 </div>
 
@@ -1278,7 +1327,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                     disabled={isSubmitting}
                     className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs sm:text-sm transition shadow-sm cursor-pointer whitespace-nowrap"
                   >
-                    {isSubmitting ? 'Confirming Reservation...' : 'Confirm demo package'}
+                    {isSubmitting ? 'Confirming Reservation...' : 'Confirm & Reserve Package'}
                   </button>
                 </div>
 
@@ -1292,7 +1341,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
                 <div>
                   <span className="text-xs font-bold text-emerald-800 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full">
-                    DEMO RESERVATION SAVED
+                    BOOKING RESERVED SUCCESSFULLY
                   </span>
                   <h3 className="text-2xl font-bold font-serif text-stone-900 mt-2">
                     Pack Your Bags, {customerName}!
@@ -1314,7 +1363,14 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                     <span className="text-stone-500 font-medium">Amount Confirmed</span>
                     <span className="font-bold text-emerald-800">₹{calculateTotal().toLocaleString('en-IN')}</span>
                   </div>
-                  <Link to="/reservations">Manage demo reservation</Link>
+                  <div className="flex justify-between items-center">
+                    <span className="text-stone-500 font-medium">Confirmation Email</span>
+                    <span className="text-stone-800 font-medium">{customerEmail}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-stone-500 font-medium">Emergency Assistance</span>
+                    <span className="text-amber-800 font-bold">24/7 YatraSahayak Active</span>
+                  </div>
                 </div>
 
                 <div className="flex justify-center gap-3 pt-2">

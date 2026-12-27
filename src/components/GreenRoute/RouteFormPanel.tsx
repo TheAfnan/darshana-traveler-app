@@ -131,7 +131,6 @@ const RouteFormPanel: React.FC<RouteFormPanelProps> = ({
 
       // Calculate real route distance with road curvature factor (1.18x)
       const straightLineKm = calculateDistance(originCoords, destCoords);
-      if(!straightLineKm) throw new Error("Choose different cities.")
       const distanceKm = Math.max(25, Math.round(straightLineKm * 1.18));
 
       const emissionsKg = calculateEmissions(distanceKm, selectedMode);
@@ -148,7 +147,7 @@ const RouteFormPanel: React.FC<RouteFormPanelProps> = ({
         originLabel,
         destinationLabel: destinationInput,
         originCoords,
-        destinationCoords: destCoords,
+        destinationCoords: destCity.coordinates,
         coordinates,
         duration,
         alternatives,

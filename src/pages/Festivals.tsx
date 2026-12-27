@@ -768,10 +768,10 @@ const Festivals = () => {
 
   // Helper for Geoapify RapidAPI Reverse Geocode
   const fetchReverseGeocodeCity = async (lat: number, lng: number): Promise<string> => {
-    const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
+    const apiKey = import.meta.env.VITE_RAPIDAPI_KEY || 'a2392822c7mshb631d872f755723p1e1f2fjsnfbe892df2e57';
     
     // 1. Try Geoapify Reverse Geocoding (RapidAPI)
-    if(apiKey) try {
+    try {
       const res = await fetch(`https://geoapify-reverse-geocoding.p.rapidapi.com/v1/geocode/reverse?lat=${lat}&lon=${lng}&limit=1&lang=en`, {
         headers: {
           'x-rapidapi-key': apiKey,

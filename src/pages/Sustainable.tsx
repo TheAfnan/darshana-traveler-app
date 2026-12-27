@@ -189,7 +189,6 @@ const Sustainable: React.FC = () => {
 
       // Real geographic distance with road/rail highway curvature factor (1.18x)
       const straightLineKm = calculateDistance(fromCoords, toCoords);
-      if(!straightLineKm) throw new Error("Choose different cities.")
       const roadDistanceKm = Math.max(25, Math.round(straightLineKm * 1.18));
 
       // Calculate real durations

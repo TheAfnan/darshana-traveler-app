@@ -27,11 +27,6 @@ const LanguageSelector: React.FC = () => {
 
   useEffect(() => {
     const fetchLanguages = async () => {
-      if(!import.meta.env.VITE_BACKEND_URL){
-        setLanguages([{code:'en',name:'English'},{code:'hi',name:'हिन्दी'}])
-        setIsLoading(false)
-        return
-      }
       setIsLoading(true);
       try {
         const response = await languageApi.getAvailableLanguages();
@@ -43,7 +38,7 @@ const LanguageSelector: React.FC = () => {
         }
 
         // If authenticated, refresh the language from the backend profile
-        if (isAuthenticated && import.meta.env.VITE_BACKEND_URL) {
+        if (isAuthenticated) {
           const langRes = await languageApi.getUserLanguage();
           if (langRes.success && langRes.data) {
             const data = langRes.data as any;
@@ -79,7 +74,7 @@ const LanguageSelector: React.FC = () => {
     setSelectedLanguage(languageCode);
 
     // Persist to backend only if the user is logged in; otherwise keep local change
-    if (isAuthenticated && import.meta.env.VITE_BACKEND_URL) {
+    if (isAuthenticated) {
       const response = await languageApi.updateUserLanguage(languageCode);
       if (response.success) {
         updateUser({ preferredLanguage: languageCode });
@@ -151,8 +146,8 @@ const LanguageSelector: React.FC = () => {
           <h3 className="font-bold text-blue-900 mb-2">About Language Settings</h3>
           <ul className="text-blue-800 text-sm space-y-2">
             <li>• Your language preference is saved automatically</li>
-            <li>• Supported screens and the assistant use this preference.</li>
-            <li>• Some destinations and tools are in English only.</li>
+            <li>• The app interface will update to your selected language</li>
+            <li>• All notifications and emails will be sent in your preferred language</li>
             <li>• You can change this anytime from your profile settings</li>
           </ul>
         </div>

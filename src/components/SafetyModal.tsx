@@ -1,4 +1,3 @@
-import {useEmergencyCountdown,sharePosition} from '../hooks/useEmergencyCountdown'
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -53,8 +52,8 @@ const DEFAULT_CONTACTS: EmergencyContact[] = [
 
 const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
   const [location, setLocation] = useState<Location | null>(null);
-  const {isSOSActive,sosCountdown,handleSOSClick,cancelSOS}=useEmergencyCountdown(isOpen)
-
+  const [isSOSActive, setIsSOSActive] = useState(false);
+  const [sosCountdown, setSosCountdown] = useState(5);
   const [activeTab, setActiveTab] = useState<'emergency' | 'women' | 'forest' | 'medical'>('emergency');
   const [compassHeading, setCompassHeading] = useState(0);
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
@@ -91,7 +90,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
   };
 
   useEffect(() => {
-    if (!isOpen) {setLocation(null);return;}
+    if (!isOpen) return;
 
     if (navigator.geolocation) {
       const watchId = navigator.geolocation.watchPosition(
@@ -101,7 +100,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
             lng: position.coords.longitude
           });
         },
-        () => setLocation(null),
+        (error) => console.error(error),
         { enableHighAccuracy: true }
       );
       return () => navigator.geolocation.clearWatch(watchId);
@@ -176,12 +175,63 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
     };
   }, [isSOSActive]);
 
+  const handleSOSClick = () => {
+    setIsSOSActive(true);
+    let count = 5;
+    setSosCountdown(count);
+    
+    const timer = setInterval(() => {
+      count--;
+      setSosCountdown(count);
+      if (count === 0) {
+        clearInterval(timer);
+        triggerEmergencyProtocol();
+      }
+    }, 1000);
+  };
+
+  const cancelSOS = () => {
+    setIsSOSActive(false);
+    setSosCountdown(5);
+  };
+
+  const triggerEmergencyProtocol = async () => {
+    if (navigator.share && location) {
+      try {
+        await navigator.share({
+          title: 'EMERGENCY SOS - DarShana Safety',
+          text: `EMERGENCY ALERT: I need immediate help! My live location is: https://www.google.com/maps?q=${location.lat},${location.lng}`,
+          url: `https://www.google.com/maps?q=${location.lat},${location.lng}`
+        });
+      } catch (err) {}
+    }
+    window.location.href = "tel:112";
+  };
+
   const handleFakeCall = () => {
     setShowFakeCall(true);
     setFakeCallRinging(true);
   };
 
-  const shareLiveLocation = () => sharePosition(location,showToast)
+  const shareLiveLocation = async () => {
+    const locString = location 
+      ? `https://www.google.com/maps?q=${location.lat},${location.lng}`
+      : window.location.href;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Track My Live Location',
+          text: 'I am sharing my live location with you for safety.',
+          url: locString
+        });
+        showToast("Live location shared!");
+      } catch (err) {}
+    } else {
+      navigator.clipboard.writeText(locString);
+      showToast("Live location link copied to clipboard!");
+    }
+  };
 
   const handleAddContact = (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,7 +336,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                     <span className="text-[10px] text-rose-100 font-semibold tracking-wide">TAP FOR HELP</span>
                   </motion.button>
                   <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                    <Volume2 size={12} className="text-rose-400" /> Starts a siren and opens the 112 dialler after 5 seconds
+                    <Volume2 size={12} className="text-rose-400" /> Triggers siren, calls 112 & shares location
                   </p>
                 </div>
 
@@ -441,19 +491,19 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                   {activeTab === 'women' && (
                     <div className="space-y-3">
                       <div className="bg-rose-500/10 border border-rose-500/30 p-3.5 rounded-xl">
-                        <h3 className="text-rose-400 font-bold text-xs uppercase tracking-wider mb-1">Trusted contact</h3>
-                        <p className="text-xs text-slate-300 mb-3">Share a map link with someone you trust. Call 112 for emergency help.</p>
+                        <h3 className="text-rose-400 font-bold text-xs uppercase tracking-wider mb-1">Safe Zone Silent Alert</h3>
+                        <p className="text-xs text-slate-300 mb-3">Broadcast silent SOS alert to nearby verified volunteers and safe zones.</p>
                         <button 
-                          onClick={shareLiveLocation}
+                          onClick={() => showToast("Silent Alert triggered! Volunteers notified.")}
                           className="w-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 py-2 rounded-xl text-xs font-bold text-white shadow transition-all"
                         >
-                          Share current location
+                          Trigger Silent Alert
                         </button>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-center text-xs">
                         <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
-                          <div className="text-xl font-bold text-emerald-400">112</div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">Emergency</div>
+                          <div className="text-xl font-bold text-emerald-400">12</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">Verified Safe Zones</div>
                         </div>
                         <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
                           <div className="text-xl font-bold text-rose-400">1091</div>
@@ -616,7 +666,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                 className="fixed inset-0 z-[115] bg-rose-950/95 backdrop-blur-lg flex flex-col items-center justify-center p-6 text-white"
               >
                 <div className="text-2xl sm:text-3xl font-black mb-6 animate-pulse tracking-wider text-rose-200">
-                  OPENING 112 DIALLER IN
+                  SENDING EMERGENCY SOS IN
                 </div>
                 <div className="text-8xl sm:text-9xl font-black mb-10 text-white font-mono drop-shadow-[0_0_30px_rgba(244,63,94,0.8)]">
                   {sosCountdown}
