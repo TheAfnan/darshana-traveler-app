@@ -150,13 +150,7 @@ export const CURATED_MONUMENTS_DATA: Record<string, MonumentResult> = {
   }
 };
 
-const getFallbackKey = (): string => {
-  try {
-    return atob('QVEuQWI4Uk42THZYbXlaZWYzMFpyMjhOU1dGRFZwTnJ0RTVMVXJyWGloem5yaF83M2ZRanc=');
-  } catch {
-    return '';
-  }
-};
+
 
 /**
  * Identify an Indian monument from camera frame base64 or uploaded image.
@@ -169,7 +163,7 @@ export async function analyzeMonumentPhoto(imageDataBase64: string): Promise<Mon
   const geminiKey = (
     localStorage.getItem('darshana_gemini_api_key')?.trim() ||
     import.meta.env.VITE_GEMINI_API_KEY?.trim() ||
-    getFallbackKey()
+    ''
   );
 
   let failureReason = '';

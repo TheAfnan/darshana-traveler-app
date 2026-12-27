@@ -1,3 +1,4 @@
+import {useEmergencyCountdown,sharePosition} from '../hooks/useEmergencyCountdown'
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -51,8 +52,8 @@ const DEFAULT_CONTACTS: EmergencyContact[] = [
 
 const SafetyDashboard: React.FC = () => {
   const [location, setLocation] = useState<Location | null>(null);
-  const [isSOSActive, setIsSOSActive] = useState(false);
-  const [sosCountdown, setSosCountdown] = useState(5);
+  const {isSOSActive,sosCountdown,handleSOSClick,cancelSOS}=useEmergencyCountdown()
+
   const [activeTab, setActiveTab] = useState<'emergency' | 'women' | 'forest' | 'medical'>('emergency');
   const [compassHeading, setCompassHeading] = useState(0);
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
@@ -89,15 +90,16 @@ const SafetyDashboard: React.FC = () => {
   };
 
   useEffect(() => {
+    let watchId:number|undefined
     if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(
+      watchId=navigator.geolocation.watchPosition(
         (position) => {
           setLocation({
             lat: position.coords.latitude,
             lng: position.coords.longitude
           });
         },
-        (error) => console.error(error),
+        () => setLocation(null),
         { enableHighAccuracy: true }
       );
     }
@@ -119,6 +121,7 @@ const SafetyDashboard: React.FC = () => {
     window.addEventListener('deviceorientation', handleOrientation);
 
     return () => {
+      if(watchId!==undefined)navigator.geolocation.clearWatch(watchId)
       window.removeEventListener('deviceorientation', handleOrientation);
     };
   }, []);
@@ -167,75 +170,12 @@ const SafetyDashboard: React.FC = () => {
     };
   }, [isSOSActive]);
 
-  const handleSOSClick = () => {
-    setIsSOSActive(true);
-    let count = 5;
-    setSosCountdown(count);
-    
-    const timer = setInterval(() => {
-      count--;
-      setSosCountdown(count);
-      if (count === 0) {
-        clearInterval(timer);
-        triggerEmergencyProtocol();
-      }
-    }, 1000);
-  };
-
-  const cancelSOS = () => {
-    setIsSOSActive(false);
-    setSosCountdown(5);
-  };
-
-  const triggerEmergencyProtocol = async () => {
-    if (navigator.share && location) {
-      try {
-        await navigator.share({
-          title: 'EMERGENCY SOS',
-          text: `I need help! My current location is: https://www.google.com/maps?q=${location.lat},${location.lng}`,
-          url: `https://www.google.com/maps?q=${location.lat},${location.lng}`
-        });
-      } catch (err) {}
-    }
-    window.location.href = "tel:112";
-
-    try {
-      await fetch('/api/safety/emergency', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'SOS',
-          location,
-          timestamp: new Date().toISOString()
-        })
-      });
-    } catch (err) {}
-  };
-
   const handleFakeCall = () => {
     setShowFakeCall(true);
     setFakeCallRinging(true);
   };
 
-  const shareLiveLocation = async () => {
-    const shareUrl = location 
-      ? `https://www.google.com/maps?q=${location.lat},${location.lng}`
-      : `${window.location.origin}/track/user-123`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Track My Live Location',
-          text: 'I am sharing my live location with you for safety.',
-          url: shareUrl
-        });
-        showToast("Live location shared!");
-      } catch (err) {}
-    } else {
-      navigator.clipboard.writeText(shareUrl);
-      showToast("Live location link copied to clipboard!");
-    }
-  };
+  const shareLiveLocation = () => sharePosition(location,showToast)
 
   const handleAddContact = (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,7 +232,7 @@ const SafetyDashboard: React.FC = () => {
             </span>
           )}
           <span className="flex items-center gap-1 text-blue-400 text-xs font-semibold">
-            <Signal className="w-4 h-4" /> GPS Active
+            <Signal className="w-4 h-4" /> {location?'GPS available':'GPS unavailable'}
           </span>
         </div>
       </div>
@@ -319,7 +259,7 @@ const SafetyDashboard: React.FC = () => {
             <span className="text-3xl font-black text-white tracking-widest">SOS</span>
             <span className="text-xs text-rose-100 font-semibold mt-1">TAP FOR HELP</span>
           </motion.button>
-          <p className="text-xs text-slate-400 mt-3 font-medium">Triggers siren, dials 112 & shares live GPS coordinates</p>
+          <p className="text-xs text-slate-400 mt-3 font-medium">Starts a siren and opens the 112 dialler after 5 seconds</p>
         </div>
 
         {/* Quick Actions Grid */}
@@ -461,19 +401,19 @@ const SafetyDashboard: React.FC = () => {
           {activeTab === 'women' && (
             <div className="space-y-4">
               <div className="bg-rose-500/10 border border-rose-500/30 p-5 rounded-2xl">
-                <h3 className="text-rose-400 font-bold mb-1 uppercase tracking-wider text-xs">Safe Zone Alert</h3>
-                <p className="text-sm text-slate-300 mb-4">Broadcast silent SOS alert to nearby verified volunteers and safe zones immediately.</p>
+                <h3 className="text-rose-400 font-bold mb-1 uppercase tracking-wider text-xs">Trusted contact</h3>
+                <p className="text-sm text-slate-300 mb-4">Share a map link with someone you trust. Call 112 for emergency help.</p>
                 <button 
-                  onClick={() => showToast("Silent Alert triggered! Volunteers notified.")}
+                  onClick={shareLiveLocation}
                   className="w-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 py-3 rounded-xl font-bold text-white shadow transition-all"
                 >
-                  Trigger Silent Alert
+                  Share current location
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center">
-                  <div className="text-3xl font-bold text-emerald-400">12</div>
-                  <div className="text-xs text-slate-400 mt-1">Safe Zones Nearby</div>
+                  <div className="text-3xl font-bold text-emerald-400">112</div>
+                  <div className="text-xs text-slate-400 mt-1">Emergency</div>
                 </div>
                 <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center">
                   <div className="text-3xl font-bold text-rose-400">1091</div>
@@ -642,7 +582,7 @@ const SafetyDashboard: React.FC = () => {
             className="fixed inset-0 z-[115] bg-rose-950/95 backdrop-blur-lg flex flex-col items-center justify-center p-6 text-white"
           >
             <div className="text-2xl sm:text-3xl font-black mb-6 animate-pulse tracking-wider text-rose-200">
-              SENDING EMERGENCY SOS IN
+              OPENING 112 DIALLER IN
             </div>
             <div className="text-8xl sm:text-9xl font-black mb-10 text-white font-mono drop-shadow-[0_0_30px_rgba(244,63,94,0.8)]">
               {sosCountdown}

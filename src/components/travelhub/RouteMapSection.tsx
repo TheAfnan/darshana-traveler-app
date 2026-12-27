@@ -74,7 +74,7 @@ const RouteMapSection: React.FC = () => {
     if (!routeInfo) return '';
     const originEncoded = encodeURIComponent(routeInfo.origin + ', India');
     const destEncoded = encodeURIComponent(routeInfo.destination + ', India');
-    return `https://www.google.com/maps/embed/v1/directions?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8&origin=${originEncoded}&destination=${destEncoded}&mode=driving`;
+    return `https://maps.google.com/maps?saddr=${originEncoded}&daddr=${destEncoded}&output=embed`;
   };
 
   return (

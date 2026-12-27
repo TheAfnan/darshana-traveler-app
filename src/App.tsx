@@ -3,8 +3,10 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import React, { Suspense, lazy } from "react";
 import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 
-import Footer from "./components/Footer";
-import Navbar from "./components/Navbar";
+import { Header, Home, Explore, Place, End } from "./discover/Explore";
+import { Reminders } from "./discover/Reminders";
+import { Book } from "./discover/Book";
+
 import { AuthProvider } from "./context/AuthContext";
 import { EcoRewardsProvider } from "./context/EcoRewardsContext";
 import EcoNotificationOverlay from "./components/EcoRewards/EcoNotificationOverlay";
@@ -12,12 +14,12 @@ import PageLoadingSkeleton from "./components/PageLoadingSkeleton";
 
 // Auth Components
 import { GuestOnly, RequireAuth } from "./components/Auth/ProtectedRoute";
-import LoginOverlay from "./components/Auth/LoginOverlay";
+
 import SafetyModal from "./components/SafetyModal";
 import YatraShayak from "./components/YatraShayak";
 
 // Lazy-loaded Pages (Code-Split for lightning fast initial load)
-const Home = lazy(() => import("./pages/Home"));
+
 const Login = lazy(() => import("./pages/Login"));
 const CulturalPlanner = lazy(() => import("./pages/CulturalPlanner"));
 const ARGuide = lazy(() => import("./pages/ARGuide"));
@@ -58,6 +60,41 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
+function Chrome({ children, onSafety }) {
+  const { pathname } = useLocation();
+  const modern =
+    [
+      "/",
+      "/home",
+      "/explore",
+      "/plan",
+      "/saved",
+      "/book",
+      "/reservations",
+      "/login",
+      "/register",
+      "/travelhub",
+      "/travel-hub",
+      "/safety",
+      "/my-bookings",
+      "/my-trips",
+      "/booking",
+      "/festival-alerts",
+    ].includes(pathname) || pathname.startsWith("/place/");
+  return (
+    <>
+      <Header key={pathname} />
+      <main className="flex-grow newmain">{children}</main>
+      <End />
+      {!modern && (
+        <div className="hidden lg:block">
+          <YatraShayak onSafetyClick={onSafety} />
+        </div>
+      )}
+    </>
+  );
+}
+const backend = Boolean(import.meta.env.VITE_BACKEND_URL);
 const App: React.FC = () => {
   const [isSafetyOpen, setIsSafetyOpen] = React.useState(false);
 
@@ -69,21 +106,52 @@ const App: React.FC = () => {
 
           {/* Page Wrapper */}
           <div className="min-h-screen flex flex-col bg-primary-50 text-primary-900 font-sans">
-
-            {/* Navbar */}
-            <Navbar />
-
-            {/* Page Content with Suspense Code-Splitting */}
-            <main className="flex-grow pt-20 sm:pt-24">
+            <Chrome onSafety={() => setIsSafetyOpen(true)}>
               <Suspense fallback={<PageLoadingSkeleton />}>
                 <Routes>
+                  <Route path="/explore" element={<Explore />} />
+                  <Route
+                    path="/saved"
+                    element={<Explore key="saved" saved />}
+                  />
+                  <Route path="/place/:id" element={<Place />} />
+                  <Route path="/plan" element={<Place plan />} />
+                  <Route path="/book" element={<Book />} />
+                  <Route
+                    path="/reservations"
+                    element={<Book key="history" history />}
+                  />
+                  <Route path="*" element={<Home />} />
                   {/* Public Routes */}
                   <Route path="/" element={<Home />} />
-                  <Route path="/login" element={<GuestOnly><><Home /><Login isModal={true} /></></GuestOnly>} />
-                  <Route path="/register" element={<GuestOnly><><Home /><Login isModal={true} /></></GuestOnly>} />
+                  <Route
+                    path="/login"
+                    element={
+                      <GuestOnly>
+                        <>
+                          <Home />
+                          <Login isModal={true} />
+                        </>
+                      </GuestOnly>
+                    }
+                  />
+                  <Route
+                    path="/register"
+                    element={
+                      <GuestOnly>
+                        <>
+                          <Home />
+                          <Login isModal={true} />
+                        </>
+                      </GuestOnly>
+                    }
+                  />
                   <Route path="/home" element={<Home />} />
                   <Route path="/planner" element={<CulturalPlanner />} />
-                  <Route path="/cultural-engine" element={<CulturalPlanner />} />
+                  <Route
+                    path="/cultural-engine"
+                    element={<CulturalPlanner />}
+                  />
                   <Route path="/ar-guide" element={<ARGuide />} />
                   <Route path="/ar" element={<ARGuide />} />
                   <Route path="/travelhub" element={<TravelHub />} />
@@ -92,46 +160,101 @@ const App: React.FC = () => {
                   <Route path="/city/lucknow" element={<Lucknow />} />
                   <Route path="/festivals" element={<Festivals />} />
                   <Route path="/sustainable" element={<Sustainable />} />
-                  <Route path="/green-route-planner" element={<GreenRoutePlanner />} />
+                  <Route
+                    path="/green-route-planner"
+                    element={<GreenRoutePlanner />}
+                  />
                   <Route path="/safety" element={<SafetyDashboard />} />
                   <Route path="/safety-guide" element={<SafetyGuide />} />
-                  <Route path="/travel-essentials" element={<TravelEssentials />} />
+                  <Route
+                    path="/travel-essentials"
+                    element={<TravelEssentials />}
+                  />
                   <Route path="/assistant" element={<Assistant />} />
-                  <Route path="/festival-alerts" element={<FestivalAlerts />} />
+                  <Route
+                    path="/festival-alerts"
+                    element={backend ? <FestivalAlerts /> : <Reminders />}
+                  />
                   <Route path="/language" element={<LanguageSelector />} />
                   <Route path="/guides" element={<GuideListing />} />
                   <Route path="/style-guide" element={<UIStyleGuide />} />
                   <Route path="/rewards" element={<EcoRewardsDashboard />} />
                   <Route path="/not-authorized" element={<NotAuthorized />} />
-                  
+
                   {/* Guest Only Routes */}
-                  <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
-                  <Route path="/reset-password/:token" element={<GuestOnly><ResetPassword /></GuestOnly>} />
-                  
+                  <Route
+                    path="/forgot-password"
+                    element={
+                      <GuestOnly>
+                        <ForgotPassword />
+                      </GuestOnly>
+                    }
+                  />
+                  <Route
+                    path="/reset-password/:token"
+                    element={
+                      <GuestOnly>
+                        <ResetPassword />
+                      </GuestOnly>
+                    }
+                  />
+
                   {/* Protected Routes */}
-                  <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-                  <Route path="/my-trips" element={<RequireAuth><MyTrips /></RequireAuth>} />
-                  <Route path="/my-bookings" element={<RequireAuth><MyBookings /></RequireAuth>} />
+                  <Route
+                    path="/profile"
+                    element={
+                      <RequireAuth>
+                        <Profile />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="/my-trips"
+                    element={
+                      backend ? (
+                        <RequireAuth>
+                          <MyTrips />
+                        </RequireAuth>
+                      ) : (
+                        <Explore saved />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/my-bookings"
+                    element={
+                      backend ? (
+                        <RequireAuth>
+                          <MyBookings />
+                        </RequireAuth>
+                      ) : (
+                        <Book history key="mine" />
+                      )
+                    }
+                  />
                   <Route path="/become-guide" element={<BecomeGuide />} />
-                  <Route path="/guide-dashboard" element={<LocalGuideDashboard />} />
-                  <Route path="/booking" element={<Booking />} />
-                  
+                  <Route
+                    path="/guide-dashboard"
+                    element={<LocalGuideDashboard />}
+                  />
+                  <Route
+                    path="/booking"
+                    element={backend ? <Booking /> : <Book key="booking" />}
+                  />
+
                   {/* Admin Dashboard */}
                   <Route path="/admin" element={<AdminDashboard />} />
                 </Routes>
               </Suspense>
-            </main>
-            
-            {/* Footer & Global Overlays */}
-            <Footer />
-            <YatraShayak onSafetyClick={() => setIsSafetyOpen(true)} />
+            </Chrome>
             <EcoNotificationOverlay />
             <SpeedInsights />
             <Analytics />
 
-            <SafetyModal isOpen={isSafetyOpen} onClose={() => setIsSafetyOpen(false)} />
-            <LoginOverlay />
-
+            <SafetyModal
+              isOpen={isSafetyOpen}
+              onClose={() => setIsSafetyOpen(false)}
+            />
           </div>
         </HashRouter>
       </EcoRewardsProvider>

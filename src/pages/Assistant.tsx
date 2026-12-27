@@ -162,7 +162,7 @@ const Assistant: React.FC = () => {
 
     try {
       if (user) {
-        await saveChatToDB(user.uid, userMessage);
+        void saveChatToDB(user.uid, [userMessage]);
       }
 
       const activeLang = (i18n.language === 'hi' ? 'hi' : 'en') as 'en' | 'hi';
@@ -181,7 +181,7 @@ const Assistant: React.FC = () => {
       setMessages((prev) => [...prev, botMessage]);
 
       if (user) {
-        await saveChatToDB(user.uid, botMessage);
+        void saveChatToDB(user.uid, [botMessage]);
       }
     } catch {
       setMessages((prev) => [
@@ -208,7 +208,7 @@ const Assistant: React.FC = () => {
 
   // In-Chat Translation Handler
   const handleTranslateMessage = async (msgId: number, currentText: string) => {
-    const targetLang = i18n.language === 'hi' ? 'English' : 'Hindi';
+    const targetLang = i18n.language === 'hi' ? 'en' : 'hi';
     
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, isTranslating: true } : m));
 
@@ -225,7 +225,7 @@ const Assistant: React.FC = () => {
     if (!transSourceText.trim()) return;
     setIsTranslatingBox(true);
     try {
-      const targetLang = i18n.language === 'hi' ? 'English' : 'Hindi';
+      const targetLang = i18n.language === 'hi' ? 'en' : 'hi';
       const res = await translateText(transSourceText, targetLang);
       setTransResultText(res);
     } finally {
@@ -258,7 +258,7 @@ const Assistant: React.FC = () => {
     );
 
     if (user) {
-      await saveFeedback(user.uid, id, feedback);
+      await saveFeedback(user.uid, {id, feedback});
     }
   };
 

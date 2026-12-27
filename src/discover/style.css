@@ -1,0 +1,666 @@
+@font-face {
+  font-family: DM;
+  src: url(/dm-sans-latin-wght-normal.woff2);
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lora;
+  src: url(/lora-latin-wght-normal.woff2);
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lora;
+  src: url(/lora-latin-wght-italic.woff2);
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+}
+.newmain,
+.ds {
+  background: #faf9f5;
+}
+.ds {
+  --ink: #162f2d;
+  --warm: #cc5018;
+  --serif: Lora, Georgia, serif;
+  color: var(--ink);
+  font:
+    500 15px/1.5 DM,
+    sans-serif;
+}
+.ds .wrap,
+.ds.wrap {
+  width: 88%;
+  max-width: 1340px;
+  margin: auto;
+}
+.ds a,
+.ds button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: inherit;
+  font: inherit;
+  transition: 0.2s;
+}
+.ds button {
+  padding: 0;
+  border: none;
+  background: none;
+}
+.ds button:focus:not(:focus-visible) {
+  outline: none;
+}
+.ds button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds a:hover,
+.ds button:hover,
+.ds .accent {
+  color: var(--warm);
+}
+.ds .accent {
+  font-weight: 700;
+}
+.ds .line,
+.ds .row,
+.ds.end .wrap,
+.ds .fields {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ds .row,
+.ds.end .wrap {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 16px;
+  margin: 24px 0;
+}
+.ds.mast {
+  background: white;
+  position: relative;
+  z-index: 15;
+}
+.mast > .line {
+  height: 78px;
+  font-weight: 600;
+}
+.ds .brand {
+  font: 700 29px var(--serif);
+  letter-spacing: -1.5px;
+  gap: 5px;
+}
+.ds nav.line {
+  gap: clamp(20px, 2.7vw, 52px);
+  height: 100%;
+}
+.ds nav a {
+  position: relative;
+  height: 100%;
+}
+.ds nav .active {
+  color: var(--warm);
+}
+.ds nav .active:after {
+  content: "";
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #ee6c28;
+}
+.ds .account {
+  gap: 26px;
+}
+.ds .dark,
+.ds .orange {
+  background: #173d39;
+  padding: 13px 23px;
+  border-radius: 99px;
+  color: white;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.ds .dark:hover {
+  background: #27574e;
+  color: white;
+}
+.ds .account .dark {
+  padding: 11px 20px;
+}
+.ds .orange {
+  background: #ec611f;
+}
+.ds .orange:hover {
+  background: #c9480d;
+  color: white;
+}
+.ds .mobile {
+  display: none;
+}
+.ds .veil {
+  position: fixed;
+  inset: 0;
+}
+.ds .toolmenu {
+  position: absolute;
+  top: 90%;
+  right: 6%;
+  background: white;
+  padding: 18px;
+  border-radius: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  box-shadow: 0 10px 40px #11232933;
+  max-height: 82vh;
+  overflow: auto;
+}
+.ds .toolmenu a {
+  justify-content: start;
+  padding: 9px 16px;
+}
+.ds .vista {
+  background-size: cover;
+  background-position: center 51%;
+  position: relative;
+  color: white;
+  background-color: #12313e;
+}
+.ds .vista:before,
+.ds .photo:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #02182788, transparent 69%),
+    linear-gradient(0deg, #04182380, transparent 27%);
+}
+.ds .vista .wrap {
+  min-height: clamp(510px, 39vw, 625px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  justify-content: center;
+  padding: 42px 0 84px;
+}
+.ds .over {
+  font-size: 12px;
+  letter-spacing: 2.2px;
+  font-weight: 800;
+  color: var(--warm);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: uppercase;
+}
+.ds .intro .over {
+  color: #ffb279;
+}
+.ds .over span {
+  width: 34px;
+  height: 2px;
+  background: #ff944f;
+}
+.ds h1,
+.ds h2,
+.ds h3 {
+  font-family: var(--serif);
+  color: inherit;
+  line-height: 1.09;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  margin: 0;
+}
+.ds h1 {
+  font-size: clamp(64px, 5.65vw, 90px);
+  margin: 15px 0 17px;
+  font-weight: 500;
+  line-height: 1.04;
+}
+.ds h1 em {
+  color: #ffac6b;
+}
+.ds p {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+  margin: 14px 0;
+}
+.ds .intro p {
+  font-size: clamp(16px, 1.2vw, 20px);
+  color: #f7fafb;
+}
+.ds .find {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  box-shadow: 0 4px 24px #01162118;
+  border-radius: 60px;
+  padding: 7px 7px 7px 23px;
+  color: #5d6b6b;
+  width: min(100%, 555px);
+  margin-top: 28px;
+}
+.ds .find input {
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  font: 500 15px DM;
+  color: #102f33;
+}
+.ds .find input::placeholder {
+  color: #727979;
+}
+.ds .find .orange {
+  padding: 14px 24px;
+}
+.ds .controls {
+  position: absolute;
+  bottom: 27px;
+  width: 100%;
+  font-size: 14px;
+}
+.ds .controls .line {
+  gap: 10px;
+  font-size: 13px;
+}
+.ds .controls strong {
+  margin-left: 10px;
+}
+.ds .controls button,
+.ds .save {
+  border: 1px solid #ffffffa8;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffffff0f;
+}
+.ds .controls button:hover,
+.ds .save {
+  background: white;
+  color: #163830;
+}
+.ds .controls a:hover {
+  color: #ffba90;
+}
+.ds .track {
+  width: 95px;
+  background: #ffffff60;
+  height: 2px;
+}
+.ds .track div {
+  background: #ff8945;
+  height: 100%;
+}
+.ds .blockpad,
+.ds.blockpad {
+  padding: 46px 0;
+}
+.ds h2 {
+  font-size: clamp(32px, 3vw, 46px);
+  margin: 9px 0;
+}
+.ds h3 {
+  font-size: 25px;
+  margin: 10px 0;
+}
+.ds .sectionhead {
+  align-items: end;
+  margin-bottom: 20px;
+}
+.ds .sectionhead a {
+  margin-bottom: 10px;
+}
+.ds .places,
+.ds .panels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+.ds article,
+.ds .postcard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #729a87, #17362e);
+  color: white;
+}
+.ds article a {
+  display: block;
+  aspect-ratio: 1.03;
+}
+.ds article a:hover {
+  color: white;
+}
+.ds .photo,
+.ds .photo img,
+.ds .postcard img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  transition: transform 0.45s;
+}
+.ds article a:hover img {
+  transform: scale(1.045);
+}
+.ds .photo:after {
+  background: linear-gradient(0deg, #041d21ed, transparent 59%);
+}
+.ds .caption {
+  position: absolute;
+  left: 20px;
+  bottom: 10px;
+  right: 10px;
+}
+.ds small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.ds .save {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #fffffff2;
+  width: 36px;
+  height: 36px;
+}
+.ds .save:hover {
+  color: #d54223;
+}
+.ds .box {
+  background: white;
+  border: 1px solid #dedfd7;
+  border-radius: 18px;
+  padding: 26px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.ds .panels a {
+  justify-content: space-between;
+  font-weight: 700;
+  padding: 22px 13px;
+}
+.ds.end {
+  background: #142f2e;
+  color: white;
+  padding: 26px 0;
+}
+.ds.end .wrap {
+  margin: auto;
+  gap: 24px;
+  font-size: 14px;
+}
+.ds.end b {
+  margin-right: auto;
+  font: 600 22px var(--serif);
+}
+.ds .split,
+.ds.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5%;
+}
+.ds .postcard {
+  height: clamp(320px, 38vw, 560px);
+}
+.ds .step {
+  border-bottom: 1px solid #dedfd7;
+  padding: 16px 0;
+  display: flex;
+  gap: 15px;
+}
+.ds .step b {
+  color: #b34a1a;
+  white-space: nowrap;
+}
+.ds select,
+.ds input {
+  background: white;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #c2cdc8;
+  color: var(--ink);
+  max-width: 100%;
+  font: 500 15px DM;
+}
+.ds label {
+  display: grid;
+  gap: 7px;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 130px;
+}
+.ds .fields {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.ds .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.ds .tabs button {
+  padding: 12px 16px;
+  font-weight: 650;
+}
+.ds .tabs button[aria-pressed="true"],
+.ds .notice {
+  background: #fff0de;
+  color: #933902;
+}
+.ds .notice {
+  padding: 15px 20px;
+  border-radius: 14px;
+}
+@media (max-width: 1000px) {
+  .ds .places,
+  .ds .panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds nav.line {
+    display: none;
+  }
+  .ds .mobile {
+    display: flex;
+  }
+  .ds.split {
+    display: block;
+  }
+  .ds .vista {
+    background-position: 62% center;
+  }
+  .ds .intro p {
+    max-width: 430px;
+  }
+}
+@media (max-width: 650px) {
+  .ds .wrap,
+  .ds.wrap {
+    width: 90%;
+  }
+  .mast > .line {
+    height: 66px;
+  }
+  .ds .brand {
+    font-size: 22px;
+    gap: 2px;
+  }
+  .ds .brand svg {
+    width: 34px;
+  }
+  .ds .account {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .ds .account span,
+  .ds .account .dark svg {
+    display: none;
+  }
+  .ds .account .dark {
+    padding: 9px 14px;
+  }
+  .ds .toolmenu {
+    left: 3%;
+    right: 3%;
+    font-size: 14px;
+    padding: 8px;
+  }
+  .ds .toolmenu a {
+    padding: 8px;
+  }
+  .ds .vista {
+    background-position: 72% center;
+  }
+  .ds .vista:before {
+    background:
+      linear-gradient(90deg, #03192aa3, #03192a15),
+      linear-gradient(0deg, #011c2aaf, transparent);
+  }
+  .ds .vista .wrap {
+    min-height: 490px;
+    padding: 46px 0 96px;
+  }
+  .ds h1 {
+    font-size: clamp(44px, 12vw, 64px);
+  }
+  .ds .intro p {
+    max-width: 320px;
+    text-shadow: 0 1px 4px #0009;
+  }
+  .ds .find {
+    padding: 6px 6px 6px 15px;
+    gap: 7px;
+  }
+  .ds .find input {
+    font-size: 14px;
+  }
+  .ds .find .orange {
+    font-size: 13px;
+    padding: 12px 15px;
+  }
+  .ds .controls {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ds .controls a {
+    gap: 4px;
+  }
+  .ds .track,
+  .ds .controls strong,
+  .ds .controls a svg:last-child {
+    display: none;
+  }
+  .ds .controls .line {
+    font-size: 0;
+    gap: 7px;
+  }
+  .ds .blockpad,
+  .ds.blockpad {
+    padding: 30px 0;
+  }
+  .ds .over {
+    font-size: 10px;
+    letter-spacing: 1.6px;
+  }
+  .ds h2 {
+    font-size: clamp(22px, 6vw, 31px);
+  }
+  .ds .sectionhead {
+    margin-bottom: 12px;
+    gap: 6px;
+  }
+  .ds .sectionhead a {
+    font-size: 13px;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .ds .places {
+    gap: 12px;
+  }
+  .ds article a {
+    aspect-ratio: 0.73;
+  }
+  .ds .caption {
+    left: 11px;
+    bottom: 5px;
+  }
+  .ds .caption h3 {
+    font-size: 20px;
+    margin-top: 4px;
+  }
+  .ds small {
+    font-size: 11px;
+  }
+  .ds .save {
+    width: 31px;
+    height: 31px;
+    top: 9px;
+    right: 9px;
+  }
+  .ds .panels {
+    display: block;
+  }
+  .ds .panels a {
+    display: flex;
+    margin: 10px 0;
+  }
+  .ds .box {
+    padding: 16px;
+  }
+  .ds .tabs button {
+    font-size: 13px;
+    flex-direction: column;
+    padding: 10px 4px;
+    width: 30%;
+  }
+  .ds .fields label,
+  .ds .fields input,
+  .ds .fields select {
+    width: 100%;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .ds .row {
+    gap: 10px;
+    font-size: 14px;
+  }
+}
+@media print {
+  .ds.mast,
+  .ds.end,
+  .ds button,
+  .ds a {
+    display: none;
+  }
+}
+.ds .fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #ffdc9e;
+  background: repeating-radial-gradient(
+    ellipse at 100% 100%,
+    #21504b,
+    #21504b 14px,
+    #33605b 15px,
+    #21504b 16px
+  );
+}
+.ds .toolmenu button {
+  justify-content: start;
+  padding: 9px 16px;
+}

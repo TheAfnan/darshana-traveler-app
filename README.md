@@ -1,67 +1,45 @@
-# DarShana Traveler
+# Darshana | Explore India
 
-**DarShana Traveler** is a modern React + TypeScript web application for exploring India's heritage, cultural circuits, and travel destinations. Features include the **Cultural Journey Planner**, **AR Monument Scan & History Guide**, **Curated Travel Hub Expeditions**, **Interactive Festival Calendar**, and **Eco-Transit Route Planner**.
+A rebuilt Smart India Hackathon travel project based on TheAfnan/darshana-traveler-app at a5c5ec7. The original ZIP and GitHub checkout matched. This edition includes a self-contained reservation demo.
 
----
+## Run the downloaded ZIP
 
-## 🚀 Tech Stack
+Extract the entire archive. Use Node.js 24 and open a terminal in the Darshana directory. Run `npm start` and visit [Darshana](http://localhost:3000/). The release ZIP includes the built site. The demo server runs with Node's built-in HTTP and SQLite modules. Opening the HTML file directly skips the reservation service.
 
-- **Framework**: React 18 + TypeScript + Vite
-- **Styling**: Tailwind CSS + Framer Motion
-- **Icons**: Lucide React
-- **Typography**: Outfit (Sans-serif) & Playfair Display (Serif)
-- **AI & Vision**: Google Gemini 1.5 Flash (Multimodal Landmark & Cultural Planning)
-- **Database & Auth**: Firebase
+## Development
 
----
+From a source checkout, run these commands with Node 24.
 
-## 🛠️ Environment Setup
-
-### 1. Local Development
-Copy the template configuration to create your local `.env`:
-```bash
-cp .env.example .env
-```
-Edit `.env` and configure your API key:
-```env
-VITE_GEMINI_API_KEY=your_gemini_api_key_here
-VITE_BACKEND_URL=https://your-backend-url.example.com
-```
-
-> **🔑 Get a Gemini API Key**: Obtain a free API key from [Google AI Studio](https://aistudio.google.com/app/apikey). Compatible with both traditional (`AIzaSy...`) and new 2026 (`AQ....`) key formats.
-
-### 2. Production Deployment (Vercel)
-When deploying to Vercel:
-1. Navigate to **Project Settings** → **Environment Variables**.
-2. Add:
-   - `VITE_GEMINI_API_KEY`: Your Google Gemini API Key
-   - `VITE_BACKEND_URL`: (Optional) Your production backend URL
-3. Trigger a redeployment.
-
-> [!SECURITY NOTE]
-> Never commit `.env` or any real API keys to the repository. The `.gitignore` file is configured to exclude all `.env` files automatically.
-
----
-
-## 💻 Getting Started
-
-```bash
-# Install dependencies
-npm install
-
-# Start local dev server
+```sh
+npm ci
 npm run dev
-
-# Build for production
-npm run build
 ```
 
----
+Use http://localhost:5173/. To check and serve a new build, run
 
-## 🏛️ Core Features
+```sh
+npm test
+npm run typecheck
+npm run build
+npm start
+```
 
-- **AR Monument Scanner (`/ar-guide`)**: Point your camera or upload a photo to identify Indian temples, palaces, and forts with real-time architectural insights and historical narratives.
-- **Cultural Journey Planner (`/planner`)**: Dynamic season-aware cultural itineraries, TripAdvisor recommendations, and IRCTC low-emission transit routes.
-- **Travel Hub (`/travelhub`)**: Cinematic full-bleed video hero and 12+ curated themed expeditions.
-- **Festival Calendar (`/festivals`)**: Pan-India spiritual and cultural festival radar.
-- **Eco Travel (`/sustainable`)**: Carbon-saving route suggestions and eco-reward tracking.
+Set PORT to change the default 3000. Set DARSHANA_DATA to a persistent, private, writable directory outside the project to change the default ../.darshana. The SQLite file must stay outside dist and public. The dev server and Vite preview also mount the same reservation API. A static upload of dist alone cannot provide reservations. The original Vercel functions are separate from this local server.
+
+## Development phases
+
+1. **Discovery and navigation**. The home page, responsive menu, destination cards and search at /#/explore use the existing destination catalogue plus eleven curated guides. The Spiti panorama is an AI illustration. See public/credits.txt for featured photos. Older entries use supplied media or illustrated placeholders where the original links were unusable.
+2. **Personal travel planning**. Open a place, save it, choose one to three days, save the itinerary and continue to a stay or experience. Places, plans and festival reminders are stored per browser. The eleven featured guides have specific activities. The rest use the catalogue's activity tags. Costs are indicative. The original cultural planner, map, guide directory, assistant, sustainability, safety and other tools are accessible from the navigation. Festival alerts export calendar files for dates the traveller chooses. Import them into a calendar to receive reminders.
+3. **Reservations**. Visit /#/book. Compare one-way transport across a sample city list, stays, local cabs and experiences. Tour packages open in Travel Hub and share the same database. Try a sample name only. The server calculates prices, checks capacity in a transaction and releases it on cancellation. Hotels reserve rooms across each night, with two guests per room. Each demo departure or nightly option starts with twelve units. Package availability is per departure. /#/reservations shows the current browser's history and supports printing and cancellation. A one-year HTTP-only cookie identifies the browser. People sharing a browser share this history, including after account logout. Clearing the cookie removes access. There is no charge, supplier confirmation, email or ticket.
+4. **Verification and safety**. The automated Node test uses a temporary database and checks all categories, price tampering, overbooking, validation, browser isolation and cancellation. Safety controls now cancel the countdown, report missing GPS, and share a position snapshot through device controls. SOS can open a real 112 dialler. Never test with an actual emergency call. The app does not dispatch responders.
+
+## Demo walkthrough
+
+Search for Orchha, tap the heart, choose two days in Plan a trip, then save. Reopen the plan, find stays, choose check-in and check-out dates and set three travellers. Confirm a demo stay, refresh My reservations and cancel it. Try a tour with add-ons in Travel Hub. From More, open Festival alerts and download a calendar reminder.
+
+## Before a public launch
+
+- Rotate the embedded provider credentials from the old repository and review their use. Removing fallback values does not revoke exposed keys. Keep privileged credentials on the server. VITE_ variables are public in a browser bundle. Configure your own Firebase project, allowed domains, authentication methods, Firestore rules and server-enforced roles before accepting account or guide data. Review any retained example identities, reviews and certification claims.
+- The Node service implements /reservations only. The original profile, guide, administrative, AI, translation, scanner, map, payment and notification integrations depend on their respective services, permissions or a separate backend. They were not verified with live providers. Keep VITE_BACKEND_URL unset for the bundled demo. Configuring a compatible legacy backend restores its account booking, trip and festival routes. Language coverage varies by screen.
+- For live sales, contract authorized flight, rail, bus, lodging and local operators. Implement supplier quotes, expiring holds, order reconciliation, idempotent payments, verified webhooks and refunds. Use authenticated ownership, TLS, abuse controls, data retention limits and a managed transactional database. Test supplier failure after payment before accepting money. Setting a Razorpay key alone cannot enable live ticketing.
+- For the next SIH pilot, pick one region and partner with local hosts. Record permit rules, seasonal closures, accessible routes, community consent, capacity limits and last verified dates. Measure the share of spend reaching local operators. Verify media rights, cultural descriptions, festival dates and emergency information before publishing.

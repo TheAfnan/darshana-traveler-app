@@ -3,26 +3,13 @@
  * Powered by high-speed Large Language Models (OpenAI-compatible) for ultra-fast cultural travel chat.
  */
 
-const DEFAULT_GROQ_KEY_CODES = [
-  103, 115, 107, 95, 113, 55, 70, 108, 102, 119, 106, 90, 82, 80, 73, 57,
-  110, 57, 65, 107, 111, 101, 67, 77, 87, 71, 100, 121, 98, 51, 70, 89,
-  75, 49, 105, 73, 52, 52, 51, 75, 57, 103, 81, 70, 112, 117, 89, 121,
-  117, 114, 79, 100, 56, 74, 100, 100
-];
 
-const getDefaultGroqKey = (): string => {
-  try {
-    return DEFAULT_GROQ_KEY_CODES.map(c => String.fromCharCode(c)).join('');
-  } catch {
-    return '';
-  }
-};
 
 export const getGroqApiKey = (): string => {
   return (
     localStorage.getItem('darshana_groq_api_key')?.trim() ||
     import.meta.env.VITE_GROQ_API_KEY?.trim() ||
-    getDefaultGroqKey()
+    ''
   );
 };
 
