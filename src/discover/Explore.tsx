@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { catalog, featured, money } from "./catalog";
 import { useAuth } from "../context/AuthContext";
+import { months, useDiscovery } from "./useDiscovery";
 import "./style.css";
 
 const tools = [
@@ -207,11 +208,11 @@ function Picture({ p }) {
     <img src={p.img} alt="" loading="lazy" onError={() => set(p.img)} />
   );
 }
-function Grid({ items, onChange = () => {} }) {
+function Grid({ items, onChange = () => {}, details = false }) {
   return (
     <div className="places">
       {items.map((p) => (
-        <article key={p.id}>
+        <article key={p.id} className={details ? "detailed" : ""}>
           <Link to={"/place/" + p.id}>
             <div className="photo">
               <Picture p={p} />
@@ -222,6 +223,11 @@ function Grid({ items, onChange = () => {} }) {
                 {p.state}
               </small>
               <h3>{p.title}</h3>
+              {details && (
+                <div className="card-note">
+                  {p.reason || p.bestTime} · {money(p.pricePerDay)}/day
+                </div>
+              )}
             </div>
           </Link>
           <Save key={p.id} id={p.id} onChange={onChange} />
@@ -230,25 +236,29 @@ function Grid({ items, onChange = () => {} }) {
     </div>
   );
 }
-function Find({ initial = "" }) {
+function Find({
+  initial = "",
+  onSearch,
+}: {
+  initial?: string;
+  onSearch?: (value: string) => void;
+}) {
   const go = useNavigate();
   return (
     <form
       className="find"
       onSubmit={(e) => {
         e.preventDefault();
-        go(
-          "/explore?q=" +
-            encodeURIComponent(
-              String(new FormData(e.currentTarget).get("q")).trim(),
-            ),
-        );
+        const term = String(new FormData(e.currentTarget).get("q")).trim();
+        if (onSearch) onSearch(term);
+        else go("/explore?q=" + encodeURIComponent(term));
       }}
     >
       <MapPin size={22} />
       <input
         aria-label="Destination or experience"
         name="q"
+        maxLength={120}
         defaultValue={initial}
         placeholder={
           window.innerWidth < 650
@@ -353,27 +363,25 @@ export function Home() {
   );
 }
 export function Explore({ saved = false }) {
-  const [params] = useSearchParams(),
-    q = params.get("q") || "",
-    [filter, update] = useState("All"),
-    [budget, b] = useState(0),
-    [plans, set] = useState(read("plans"));
+  const [params, change] = useSearchParams();
+  const [plans, set] = useState(read("plans"));
   const [hearts, refresh] = useState(read("hearts"));
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace("dzukou", "dzuko");
-  const items = catalog.filter((p) =>
-    saved
-      ? hearts.includes(p.id)
-      : (!budget || p.pricePerDay <= budget) &&
-        (filter === "All" || filter === p.label) &&
-        norm(
-          [p.title, p.state, p.label, ...p.tags, p.description].join(" "),
-        ).includes(norm(q)),
-  );
+  const q = (params.get("q") || "").slice(0, 120);
+  const filters = new URLSearchParams();
+  if (q) filters.set("q", q);
+  for (const name of ["interest", "budget", "month", "sort"]) {
+    const value = params.get(name);
+    if (value) filters.set(name, value);
+  }
+  function adjust(name: string, value: string) {
+    if (value) filters.set(name, value);
+    else filters.delete(name);
+    change(filters);
+  }
+  const results = useDiscovery(saved ? null : filters.toString());
+  const items = saved
+    ? catalog.filter((p) => hearts.includes(p.id))
+    : results?.items;
   return (
     <div className="ds wrap blockpad">
       <h2>{saved ? "Saved places" : "Explore India"}</h2>
@@ -381,49 +389,79 @@ export function Explore({ saved = false }) {
         <p>Places and plans are saved on this browser.</p>
       ) : (
         <>
-          <Find initial={q} key={q} />
-          <div className="row">
+          <Find initial={q} key={q} onSearch={(value) => adjust("q", value)} />
+          <div className="row filters">
             <select
               aria-label="Interest"
-              value={filter}
-              onChange={(e) => update(e.target.value)}
+              value={filters.get("interest") || ""}
+              onChange={(e) => adjust("interest", e.target.value)}
             >
-              <option value="All">All interests</option>
+              <option value="">All interests</option>
               {[...new Set(catalog.map((p) => p.label))].sort().map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>
             <select
               aria-label="Daily budget"
-              value={budget}
-              onChange={(e) => b(+e.target.value)}
+              value={filters.get("budget") || ""}
+              onChange={(e) => adjust("budget", e.target.value)}
             >
-              <option value="0">Any budget</option>
+              <option value="">Any budget</option>
               {[1500, 2000, 2500, 3000].map((n) => (
                 <option key={n} value={n}>
                   Up to {money(n)}/day
                 </option>
               ))}
             </select>
-            <span>{items.length} destinations</span>
+            <select
+              aria-label="Travel month"
+              value={filters.get("month") || ""}
+              onChange={(e) => adjust("month", e.target.value)}
+            >
+              <option value="">Any month</option>
+              {months.map((month, i) => (
+                <option key={month} value={i + 1}>
+                  {month}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Sort destinations"
+              value={filters.get("sort") || ""}
+              onChange={(e) => adjust("sort", e.target.value)}
+            >
+              <option value="">Best match</option>
+              <option value="price">Lowest cost</option>
+            </select>
+            <span role="status">
+              {items
+                ? items.length +
+                  (items.length === 1 ? " destination" : " destinations")
+                : "Searching…"}
+            </span>
+            {filters.size > 0 && (
+              <Link className="accent" to="/explore">
+                Clear filters
+              </Link>
+            )}
           </div>
         </>
       )}
-      {items.length ? (
-        <Grid items={items} onChange={() => refresh(read("hearts"))} />
+      {results?.offline && (
+        <p role="status">
+          Showing local results. Recommendations are temporarily unavailable.
+        </p>
+      )}
+      {!items ? (
+        <div className="loading-grid" aria-hidden="true" />
+      ) : items.length ? (
+        <Grid details items={items} onChange={() => refresh(read("hearts"))} />
       ) : (
         <div className="box">
           {saved
             ? "Tap the heart on a destination to save it."
             : "No matches. Try a state or a different budget."}{" "}
-          <Link
-            className="accent"
-            to="/explore"
-            onClick={() => {
-              b(0);
-              update("All");
-            }}
-          >
+          <Link className="accent" to="/explore">
             Browse all places
           </Link>
         </div>
@@ -460,6 +498,9 @@ export function Place({ plan = false }) {
   const [params, change] = useSearchParams(),
     { id } = useParams(),
     p = catalog.find((v) => v.id === (id || params.get("id"))) || featured[0];
+  const related = useDiscovery(
+    plan ? null : "similar=" + encodeURIComponent(p.id),
+  );
   const days = [1, 2, 3].includes(+params.get("days"))
     ? +params.get("days")
     : 3;
@@ -468,112 +509,128 @@ export function Place({ plan = false }) {
     exists = saved.some((x) => x.path === url),
     go = useNavigate();
   return (
-    <div className="ds wrap blockpad split">
-      <div>
-        <div className="postcard">
-          <Picture p={p} />
-          <Save key={p.id} id={p.id} />
-        </div>
-        <div className="row">
-          <a
-            className="accent"
-            target="_blank"
-            rel="noreferrer"
-            href={
-              "https://www.google.com/maps/search/?api=1&query=" +
-              encodeURIComponent(p.title + ", " + p.state + ", India")
-            }
-          >
-            <Map size={18} /> Open map
-          </a>
-          <Link to="/guides">Find a guide</Link>
-        </div>
-      </div>
-      <div>
-        <div className="over">{plan ? "TRIP PLANNER" : p.state}</div>
-        <h2>{p.title}</h2>
-        {plan && (
+    <div className="ds wrap blockpad">
+      <div className="split">
+        <div>
+          <div className="postcard">
+            <Picture p={p} />
+            <Save key={p.id} id={p.id} />
+          </div>
           <div className="row">
-            <select
-              aria-label="Place"
-              value={p.id}
-              onChange={(e) =>
-                change({ id: e.target.value, days: String(days) })
+            <a
+              className="accent"
+              target="_blank"
+              rel="noreferrer"
+              href={
+                "https://www.google.com/maps/search/?api=1&query=" +
+                encodeURIComponent(p.title + ", " + p.state + ", India")
               }
             >
-              {catalog.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.title}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Days"
-              value={days}
-              onChange={(e) => change({ id: p.id, days: e.target.value })}
-            >
-              {[1, 2, 3].map((n) => (
-                <option key={n} value={n}>
-                  {n} day{n > 1 ? "s" : ""}
-                </option>
-              ))}
-            </select>
+              <Map size={18} /> Open map
+            </a>
+            <Link to="/guides">Find a guide</Link>
           </div>
-        )}
-        <p>{p.description}</p>
-        <div className="row">
-          <CalendarDays size={18} />
-          {p.bestTime}
-          <Wallet size={18} />
-          Approx. {money(p.pricePerDay * (plan ? days : 1))}
-          {plan ? " per person" : " / day"}
         </div>
-        <h3>{plan ? "Suggested itinerary" : "Things to do"}</h3>
-        {p.tags.slice(0, plan ? days : 3).map((x, i) => (
-          <div key={x} className="step">
-            <b>{plan ? "Day " + (i + 1) : "0" + (i + 1)}</b>
-            {x}
+        <div>
+          <div className="over">{plan ? "TRIP PLANNER" : p.state}</div>
+          <h2>{p.title}</h2>
+          {plan && (
+            <div className="row">
+              <select
+                aria-label="Place"
+                value={p.id}
+                onChange={(e) =>
+                  change({ id: e.target.value, days: String(days) })
+                }
+              >
+                {catalog.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Days"
+                value={days}
+                onChange={(e) => change({ id: p.id, days: e.target.value })}
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n} day{n > 1 ? "s" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <p>{p.description}</p>
+          <div className="row">
+            <CalendarDays size={18} />
+            {p.bestTime}
+            <Wallet size={18} />
+            Approx. {money(p.pricePerDay * (plan ? days : 1))}
+            {plan ? " per person" : " / day"}
           </div>
-        ))}
-        <div className="row">
-          {plan ? (
-            <button
-              className="orange"
-              onClick={() => {
-                if (!exists)
-                  localStorage.setItem(
-                    "plans",
-                    JSON.stringify([
-                      { title: p.title + " · " + days + " days", path: url },
-                      ...saved,
-                    ]),
-                  );
-                go("/saved");
-              }}
+          <h3>{plan ? "Suggested itinerary" : "Things to do"}</h3>
+          {p.tags.slice(0, plan ? days : 3).map((x, i) => (
+            <div key={x} className="step">
+              <b>{plan ? "Day " + (i + 1) : "0" + (i + 1)}</b>
+              {x}
+            </div>
+          ))}
+          <div className="row">
+            {plan ? (
+              <button
+                className="orange"
+                onClick={() => {
+                  if (!exists)
+                    localStorage.setItem(
+                      "plans",
+                      JSON.stringify([
+                        { title: p.title + " · " + days + " days", path: url },
+                        ...saved,
+                      ]),
+                    );
+                  go("/saved");
+                }}
+              >
+                {exists ? "View saved plan" : "Save itinerary"}
+              </button>
+            ) : (
+              <Link className="orange" to={url}>
+                Plan a trip <ArrowRight size={16} />
+              </Link>
+            )}
+            <Link
+              className="dark"
+              to={"/book?to=" + encodeURIComponent(p.title)}
             >
-              {exists ? "View saved plan" : "Save itinerary"}
-            </button>
-          ) : (
-            <Link className="orange" to={url}>
-              Plan a trip <ArrowRight size={16} />
+              Find stays
+            </Link>
+            <Link
+              className="accent"
+              to={"/book?kind=Experiences&to=" + encodeURIComponent(p.title)}
+            >
+              Experiences
+            </Link>
+          </div>
+          {plan && (
+            <Link className="accent" to="/planner">
+              Open cultural trip planner <ArrowRight size={17} />
             </Link>
           )}
-          <Link className="dark" to={"/book?to=" + encodeURIComponent(p.title)}>
-            Find stays
-          </Link>
-          <Link
-            className="accent"
-            to={"/book?kind=Experiences&to=" + encodeURIComponent(p.title)}
-          >
-            Experiences
-          </Link>
         </div>
-        {plan && (
-          <Link className="accent" to="/planner">
-            Open cultural trip planner <ArrowRight size={17} />
-          </Link>
-        )}
       </div>
+      {!!related?.items.length && (
+        <section className="related">
+          <div className="line sectionhead">
+            <h2>You might also like</h2>
+            <Link className="accent" to="/explore">
+              View all <ArrowRight size={18} />
+            </Link>
+          </div>
+          <Grid items={related.items} details />
+        </section>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { discovery } from "./server/discovery.mjs";
 import { reservations } from "./server/reservations.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -7,11 +8,13 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: "reservations",
+      name: "darshana-api",
       configureServer(s) {
+        s.middlewares.use(discovery);
         s.middlewares.use(reservations);
       },
       configurePreviewServer(s) {
+        s.middlewares.use(discovery);
         s.middlewares.use(reservations);
       },
     },

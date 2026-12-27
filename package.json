@@ -10,7 +10,10 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "start": "node server/start.mjs",
     "test": "node --test server/reservations.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "discovery": "go run ./cmd/discovery",
+    "report": "python3 scripts/booking_report.py",
+    "test:stack": "npm test && go test ./api ./cmd/... ./discovery/... && python3 -m unittest discover -s scripts -p 'test_*.py'"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",

@@ -4,14 +4,12 @@ import {
   search,
   prepareReservation,
 } from "../src/discover/reservationRules.js";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 const dir = process.env.DARSHANA_DATA || "../.darshana";
 mkdirSync(dir, { recursive: true });
 const db = new DatabaseSync(join(dir, "reservations.sqlite"));
-db.exec(
-  "CREATE TABLE IF NOT EXISTS reservations(id TEXT PRIMARY KEY, owner TEXT, data TEXT, cancelled INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS stock(id TEXT, slot TEXT, qty INTEGER); CREATE INDEX IF NOT EXISTS slots ON stock(slot)",
-);
+db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
 const readUsage = db.prepare(
   "SELECT coalesce(sum(qty),0) AS used FROM stock WHERE slot=?",
 );

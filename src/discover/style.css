@@ -477,7 +477,7 @@
   .ds .mobile {
     display: flex;
   }
-  .ds.split {
+  .ds .split, .ds.split {
     display: block;
   }
   .ds .vista {
@@ -663,4 +663,58 @@
 .ds .toolmenu button {
   justify-content: start;
   padding: 9px 16px;
+}
+.ds .related {
+  margin-top: 45px;
+  border-top: 1px solid #dedfd7;
+  padding-top: 32px;
+}
+.ds article.detailed .photo:after {
+  background: linear-gradient(0deg, #041d21fa, #041d21a6 29%, transparent 75%);
+}
+.ds .detailed .caption {
+  bottom: 18px;
+}
+.ds .detailed h3 {
+  margin: 7px 0;
+}
+.ds .card-note {
+  font-size: 13px;
+  color: #ffddba;
+}
+.ds .loading-grid {
+  min-height: 32vh;
+}
+.ds .filters {
+  gap: 10px;
+}
+.ds .filters span {
+  margin-left: auto;
+}
+@media (max-width: 650px) {
+  .ds .filters select {
+    flex: 1 1 45%;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 14px;
+  }
+  .ds .filters span {
+    margin: 0 auto 0 0;
+  }
+  .ds article.detailed a {
+    aspect-ratio: 0.64;
+  }
+  .ds .detailed .caption {
+    bottom: 10px;
+  }
+  .ds .detailed h3 {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+  .ds .card-note {
+    font-size: 11px;
+  }
+  .ds .detailed .photo:after {
+    background: linear-gradient(0deg, #041d21fa, #041d2188 57%, transparent);
+  }
 }
