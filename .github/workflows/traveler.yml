@@ -1,0 +1,26 @@
+name: Traveler checks
+on:
+  push:
+    branches: [main, darshana-repairs]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  traveler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/traveler.mjs
+      - if: github.event_name == 'push'
+        run: node tests/api-smoke.mjs
