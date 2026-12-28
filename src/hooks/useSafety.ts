@@ -1,3 +1,5 @@
+import {request} from '../services/api'
+import {useAuth} from '../context/AuthContext'
 import {useEffect,useRef,useState} from 'react'
 
 export function useSafety(open: boolean, toast: (message:string)=>void) {
@@ -23,6 +25,40 @@ export function useSafety(open: boolean, toast: (message:string)=>void) {
     },()=>setLocation(null),{enableHighAccuracy:true,timeout:20000,maximumAge:30000})
     return ()=>{stop();window.clearTimeout(stale);navigator.geolocation.clearWatch(id)}
   },[open])
+  const {user}=useAuth()
+  const [link,setLink]=useState('')
+  const owner=useRef(0)
+  const starting=useRef(false)
+  const latest=useRef<{lat:number,lng:number}|null>(null)
+  useEffect(()=>{latest.current=location},[location])
+  useEffect(()=>{
+    owner.current++
+    setLink('')
+    return ()=>{owner.current++}
+  },[open,user?.id])
+  const revoke=(token:string)=>request('/location/stop','POST',{token},5000).catch(()=>{})
+  useEffect(()=>{
+    if(!link||!open)return
+    let alive=true,refreshing=false
+    const stop=()=>setLink('')
+    let last=latest.current
+    const interval=setInterval(async()=>{
+      const position=latest.current
+      if(!position||position===last||refreshing)return
+      refreshing=true
+      try{await request('/location/refresh','POST',{token:link,...position},8000);last=position}
+      catch{if(alive){stop();toast('Tracking interrupted. The last pin expires within five minutes.')}}
+      finally{refreshing=false}
+    },10000)
+    const expiry=setTimeout(stop,300000)
+    window.addEventListener('pagehide',stop)
+    return ()=>{
+      alive=false
+      clearInterval(interval);clearTimeout(expiry)
+      window.removeEventListener('pagehide',stop)
+      void revoke(link)
+    }
+  },[link,open])
   const handleSOSClick=()=>{
     if (timer.current!==undefined || !open) return
     setIsSOSActive(true)
@@ -46,5 +82,26 @@ export function useSafety(open: boolean, toast: (message:string)=>void) {
       }
     } catch(e) {if(e?.name!=='AbortError') toast('Could not share. No message sent.')}
   }
-  return {location,handleSOSClick,cancelSOS,isSOSActive,sosCountdown,shareLiveLocation:()=>share(false),silentAlert:()=>share(true)}
+  const shareLiveLocation=async()=>{
+    if(link){setLink('');toast('GPS updates stopped. The link expires within five minutes.');return}
+    if(starting.current)return
+    if(!location||!confirm('Share GPS updates with anyone who receives this link for up to five minutes? Keep this screen open. Cancel to share only the current map pin.'))return share(false)
+    const version=owner.current
+    starting.current=true
+    try{
+      const {token}=await request('/location/start','POST',location,10000)
+      if(version!==owner.current){void revoke(token);return}
+      setLink(token)
+      const url=window.location.href.split('#')[0]+'#/track/'+token
+      try{
+        if(!navigator.share)throw Error()
+        await navigator.share({text:'My location for up to five minutes',url})
+      }catch(error){
+        if(error.name==='AbortError'){setLink('');return}
+        if(prompt('Copy this private link and send it to someone you trust.',url)===null)setLink('')
+      }
+    }catch{if(version===owner.current)toast('Tracking unavailable. Choose Cancel in the sharing dialog to send a map pin.')}
+    finally{starting.current=false}
+  }
+  return {location,handleSOSClick,cancelSOS,isSOSActive,sosCountdown,sharing:Boolean(link),shareLiveLocation,silentAlert:()=>share(true)}
 }

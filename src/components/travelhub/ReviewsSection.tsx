@@ -1,3 +1,5 @@
+import {request} from '../../services/api'
+import {useAuth} from '../../context/AuthContext'
 import React, { useState } from 'react';
 import { Star, Quote, X, Send, Sparkles, CheckCircle2 } from 'lucide-react';
 
@@ -33,31 +35,54 @@ const ReviewsSection: React.FC = () => {
   const [rating, setRating] = useState(5);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      setIsModalOpen(false);
-      setSubmitted(false);
-    }, 1500);
+  const {user}=useAuth()
+  const [reviews,setReviews]=useState<typeof testimonials>([])
+  const [trips,setTrips]=useState<{bookingId:string,label:string,date:string}[]>([])
+  const [message,setMessage]=useState('')
+  const [posting,setPosting]=useState(false)
+  React.useEffect(()=>{
+    let active=true
+    request('/reviews/all').then(data=>{if(active)setReviews(data)}).catch(()=>{})
+    return ()=>{active=false}
+  },[])
+  React.useEffect(()=>{
+    if(!isModalOpen)return
+    let active=true
+    setTrips([]);setMessage('Loading completed trips…')
+    request('/reviews/eligible').then(data=>{
+      if(active){setTrips(data);setMessage(data.length?'':'You can review a completed trip once. Use the account you booked with.')}
+    }).catch(e=>{if(active)setMessage(e.message)})
+    return ()=>{active=false}
+  },[isModalOpen,user?.id])
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if(posting)return
+    setPosting(true)
+    try{
+      const review=await request('/reviews','POST',{...Object.fromEntries(new FormData(e.currentTarget)),rating})
+      setReviews(old=>[review,...old])
+      setSubmitted(true)
+      setTimeout(()=>{setIsModalOpen(false);setSubmitted(false);setRating(5)},1800)
+    }catch(e){setMessage(e.message)}
+    finally{setPosting(false)}
   };
 
   return (
     <section id="reviews" className="pt-8 pb-4 relative font-sans">
       <div className="text-center space-y-2 max-w-3xl mx-auto mb-10">
         <span className="text-xs font-bold uppercase tracking-widest text-amber-800 bg-amber-50 border border-amber-200/80 px-3 py-1 rounded-full inline-flex items-center gap-1.5 self-center shadow-2xs">
-          <Sparkles size={13} className="text-amber-600" /> VERIFIED TRAVELER VOICES
+          <Sparkles size={13} className="text-amber-600" /> {reviews.length?'VERIFIED TRAVELER VOICES':'TRAVELER VOICES'}
         </span>
         <h2 className="text-3xl sm:text-4xl font-bold font-serif text-stone-900">
           Loved by Cultural Explorers
         </h2>
         <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-          Real feedback from travelers who booked our signature expeditions across India.
+          {reviews.length?'Feedback from travelers with completed DarShana trips.':'Sample stories appear here until travelers publish verified reviews.'}
         </p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {testimonials.map((testimonial) => (
+        {(reviews.length?reviews:testimonials).map((testimonial) => (
           <article 
             key={testimonial.id} 
             className="rounded-3xl border border-stone-200/80 bg-white shadow-xs p-6 flex flex-col justify-between space-y-4 hover:shadow-lg transition-all duration-300"
@@ -114,12 +139,16 @@ const ReviewsSection: React.FC = () => {
                 <p className="text-xs text-stone-500 mb-5">How was your journey with DarShana Expeditions?</p>
                 
                 <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+                  {message&&<p role="status">{message}</p>}
+                  {trips.length>0&&<select required name="bookingId" aria-label="Choose your trip" className="w-full p-2 rounded-xl border">
+                    {trips.map(t=><option key={t.bookingId} value={t.bookingId}>{t.date} · {t.label}</option>)}
+                  </select>}
                   <div>
                     <label className="block font-semibold text-stone-700 mb-1.5">Rating</label>
                     <div className="flex gap-2">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
-                          key={star}
+                          key={star} aria-label={star+" stars"}
                           type="button"
                           onClick={() => setRating(star)}
                           className="focus:outline-none transition-transform hover:scale-110 cursor-pointer"
@@ -135,9 +164,9 @@ const ReviewsSection: React.FC = () => {
                   </div>
                   
                   <div>
-                    <label className="block font-semibold text-stone-700 mb-1">Your Full Name</label>
+                    <label className="block font-semibold text-stone-700 mb-1">Public display name</label>
                     <input 
-                      type="text" 
+                      type="text" name="author" maxLength={60} 
                       required
                       className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/60 focus:bg-white focus:border-amber-600 outline-none transition text-xs"
                       placeholder="e.g. Aditi Sharma"
@@ -146,7 +175,7 @@ const ReviewsSection: React.FC = () => {
                   
                   <div>
                     <label className="block font-semibold text-stone-700 mb-1">Your Feedback / Review</label>
-                    <textarea 
+                    <textarea name="quote" minLength={5} maxLength={1000} 
                       required
                       rows={3}
                       className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/60 focus:bg-white focus:border-amber-600 outline-none transition text-xs resize-none"
@@ -155,7 +184,7 @@ const ReviewsSection: React.FC = () => {
                   </div>
                   
                   <button 
-                    type="submit"
+                    type="submit" disabled={posting||!trips.length}
                     className="w-full py-2.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer text-xs"
                   >
                     <Send size={14} /> Submit Feedback

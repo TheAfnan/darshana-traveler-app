@@ -1,3 +1,5 @@
+import {request} from '../services/api'
+import {useAuth} from '../context/AuthContext'
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -31,8 +33,8 @@ const REWARD_STORE_ITEMS = [
     title: '5% Off Next Trip Booking',
     cost: 500,
     category: 'Discount Voucher',
-    description: 'Instant discount voucher applicable on any DarShana curated travel package or day tour.',
-    impact: 'Equivalent to ~17.5kg CO₂ saved',
+    description: 'Present the voucher to your operator before confirmation of a curated package or day tour.',
+    impact: 'Apply through your tour operator',
     badge: 'Popular'
   },
   {
@@ -50,7 +52,7 @@ const REWARD_STORE_ITEMS = [
     cost: 1000,
     category: 'Discount Voucher',
     description: '10% flat off on any weekend or multi-day cultural package across India.',
-    impact: 'Equivalent to ~35kg CO₂ saved',
+    impact: 'Apply through your tour operator',
     badge: 'High Value'
   },
   {
@@ -73,17 +75,11 @@ const REWARD_STORE_ITEMS = [
   }
 ];
 
-const LEADERBOARD_DATA = [
-  { rank: 1, name: 'Priya M. (Green Voyager)', points: 4250, tier: 'Forest Guardian', streak: 12 },
-  { rank: 2, name: 'Ananya S. (Eco Explorer)', points: 3180, tier: 'Forest Guardian', streak: 9 },
-  { rank: 3, name: 'Rohan K. (Heritage Wanderer)', points: 2840, tier: 'Tree', streak: 7 },
-  { rank: 4, name: 'Kabir V. (Clean Traveler)', points: 1950, tier: 'Tree', streak: 5 },
-  { rank: 5, name: 'Meera D. (Zero Carbon)', points: 1420, tier: 'Tree', streak: 4 }
-];
+type Standing={rank:number;name:string;points:number;tier:string;streak:number}
 
 export const EcoRewardsDashboard: React.FC = () => {
   const {
-    points,
+    notice,points,
     lifetimePoints,
     tier,
     nextTier,
@@ -101,8 +97,17 @@ export const EcoRewardsDashboard: React.FC = () => {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [redeemFeedback, setRedeemFeedback] = useState<string | null>(null);
 
-  const handleRedeem = (item: typeof REWARD_STORE_ITEMS[0]) => {
-    const res = redeemReward(item.id, item.cost, item.title);
+  const {user}=useAuth()
+  const [board,setBoard]=useState<{top:Standing[],mine?:Standing}>({top:[]})
+  const [boardError,setBoardError]=useState(false)
+  React.useEffect(()=>{
+    let active=true
+    setBoard({top:[]});setBoardError(false)
+    request('/eco/leaderboard?period='+leaderboardTab).then(data=>{if(active)setBoard(data)}).catch(()=>{if(active)setBoardError(true)})
+    return ()=>{active=false}
+  },[leaderboardTab,lifetimePoints,user?.id])
+  const handleRedeem = async (item: typeof REWARD_STORE_ITEMS[0]) => {
+    const res = await redeemReward(item.id, item.cost, item.title);
     if (res.success) {
       setRedeemFeedback(`🎉 ${res.message} Promo Code: ${res.code}`);
     } else {
@@ -111,8 +116,8 @@ export const EcoRewardsDashboard: React.FC = () => {
     setTimeout(() => setRedeemFeedback(null), 5000);
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string) => {
+    try{await navigator.clipboard.writeText(text)}catch{prompt('Copy this code',text);return}
     setCopiedCode(text);
     setTimeout(() => setCopiedCode(null), 2000);
   };
@@ -217,7 +222,8 @@ export const EcoRewardsDashboard: React.FC = () => {
               Earn Eco-Points
             </span>
             <h3 className="text-lg font-bold text-slate-900">Choose Sustainable Travel Actions</h3>
-            <p className="text-xs text-slate-500">Every eco decision awards instant points before you checkout.</p>
+            <p className="text-xs text-slate-500">Claim each verified activity once, or take the daily pledge. Carbon savings are rough estimates.</p>
+            {notice&&<p role="status" className="text-xs text-amber-800">{notice}</p>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -402,13 +408,14 @@ export const EcoRewardsDashboard: React.FC = () => {
           {/* Active Redeemed Vouchers List */}
           {redeemedRewards.length > 0 && (
             <div className="pt-4 border-t border-stone-100 space-y-3">
-              <span className="text-xs font-bold text-slate-700 block">Your Active Redeemed Promo Codes</span>
+              <span className="text-xs font-bold text-slate-700 block">Your redeemed rewards · Give your code to the operator before confirmation</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {redeemedRewards.map((red) => (
                   <div key={red.id} className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl flex items-center justify-between text-xs">
                     <div>
                       <p className="font-bold text-slate-900">{red.title}</p>
                       <p className="font-mono font-bold text-amber-900 text-sm mt-0.5">{red.code}</p>
+                      {red.content&&<p>{red.content}</p>}{red.claimedAt&&<p>Claimed on {new Date(red.claimedAt).toLocaleDateString()}</p>}
                     </div>
                     <button
                       onClick={() => copyToClipboard(red.code)}
@@ -455,7 +462,8 @@ export const EcoRewardsDashboard: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              {LEADERBOARD_DATA.map((lead) => (
+              {boardError&&<p role="status">Rankings unavailable</p>}
+              {board.top.map((lead) => (
                 <div
                   key={lead.rank}
                   className="p-3 bg-stone-50 rounded-2xl flex items-center justify-between text-xs"
@@ -478,8 +486,8 @@ export const EcoRewardsDashboard: React.FC = () => {
             </div>
 
             <div className="p-3 bg-emerald-50 rounded-xl text-xs text-emerald-900 flex items-center justify-between font-medium">
-              <span>Your Standing: <strong>You're #14 this week!</strong></span>
-              <span className="font-bold">{points} pts</span>
+              <span>Your Standing: <strong>{board.mine?'#'+board.mine.rank:'Unranked'}</strong></span>
+              <span className="font-bold">{board.mine?.points||0} pts</span>
             </div>
           </div>
 

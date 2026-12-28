@@ -1,3 +1,4 @@
+import './mobile.css';
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import React, { Suspense, lazy } from "react";
@@ -27,6 +28,7 @@ const Lucknow = lazy(() => import("./pages/Lucknow"));
 const Festivals = lazy(() => import("./pages/Festivals"));
 const Sustainable = lazy(() => import("./pages/Sustainable"));
 const GreenRoutePlanner = lazy(() => import("./pages/GreenRoutePlanner"));
+const TrackLocation = lazy(() => import('./pages/TrackLocation'));
 const SafetyDashboard = lazy(() => import("./pages/SafetyDashboard"));
 const SafetyGuide = lazy(() => import("./pages/SafetyGuide"));
 const TravelEssentials = lazy(() => import("./pages/TravelEssentials"));
@@ -74,7 +76,7 @@ const App: React.FC = () => {
             <Navbar />
 
             {/* Page Content with Suspense Code-Splitting */}
-            <main className="flex-grow pt-20 sm:pt-24">
+            <main className="flex-grow min-w-0 max-w-full pt-20 sm:pt-24">
               <Suspense fallback={<PageLoadingSkeleton />}>
                 <Routes>
                   {/* Public Routes */}
@@ -93,6 +95,7 @@ const App: React.FC = () => {
                   <Route path="/festivals" element={<Festivals />} />
                   <Route path="/sustainable" element={<Sustainable />} />
                   <Route path="/green-route-planner" element={<GreenRoutePlanner />} />
+                  <Route path="/track/:token" element={<TrackLocation />} />
                   <Route path="/safety" element={<SafetyDashboard />} />
                   <Route path="/safety-guide" element={<SafetyGuide />} />
                   <Route path="/travel-essentials" element={<TravelEssentials />} />

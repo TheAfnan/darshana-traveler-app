@@ -33,12 +33,19 @@ import {
 export const AdminDashboard: React.FC = () => {
   const [orders,setOrders]=useState<any[]>([])
   const refreshOrders=()=>request('/admin/bookings').then(setOrders).catch(error=>setActionNotice(error.message))
+  const claim=async(bookingId:string)=>{
+    const code=prompt('Enter the traveler’s voucher code after arranging fulfillment with the operator.')
+    if(!code||!confirm('Record this voucher as used on this booking?'))return
+    try{const data=await request('/admin/eco/claim','POST',{bookingId,code});setActionNotice('Fulfill '+data.title)}
+    catch(e){setActionNotice(e.message)}
+  }
   const decide=async(row:any,approve:boolean)=>{
     const supplierRef=approve?prompt('Enter the reference from the provider to confirm availability.'):null
     if(approve&&!supplierRef)return
     const totalPrice=approve&&!row.totalPrice?Number(prompt('Confirmed price in INR')):row.totalPrice
     if(!approve&&!confirm('Decline this request?'))return
-    try{await request('/admin/bookings/'+row.bookingId,'PUT',{approve,supplierRef,totalPrice});await refreshOrders()}
+    const eco=approve?(prompt('Verified activities, if any. Enter transport, stay, guide or bonus separated by commas.','')||'').split(',').map(x=>x.trim()):[]
+    try{await request('/admin/bookings/'+row.bookingId,'PUT',{approve,supplierRef,totalPrice,eco});await refreshOrders()}
     catch(err){setActionNotice(err.message)}
   }
   useEffect(()=>{void refreshOrders()},[])
@@ -173,7 +180,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.specialRequests}</p>{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
+        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.specialRequests}</p>{['requested','confirmed'].includes(row.bookingStatus)&&<button className="text-amber-800 mr-4" onClick={()=>claim(row.bookingId)}>Record voucher</button>}{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
         {/* Main Guide Approvals Console */}
         <div className="space-y-6">
 
@@ -285,7 +292,7 @@ export const AdminDashboard: React.FC = () => {
                   <Users size={18} className="text-slate-900" />
                   <span>Currently Live Verified Guides ({approvedGuides.length})</span>
                 </h3>
-                <p className="text-xs text-slate-500">Active guides visible on the public directory with instant booking enabled.</p>
+                <p className="text-xs text-slate-500">Active guides visible on the public directory with booking requests enabled.</p>
               </div>
               <Link
                 to="/guides"

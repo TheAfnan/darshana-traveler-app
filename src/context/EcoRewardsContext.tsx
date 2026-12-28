@@ -1,3 +1,5 @@
+import {request} from '../services/api'
+import {useAuth} from './AuthContext'
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { triggerConfetti } from '../utils/confetti';
 
@@ -19,6 +21,8 @@ export interface RedeemedReward {
   code: string;
   cost: number;
   redeemedAt: string;
+  content?: string;
+  claimedAt?: string;
 }
 
 interface EcoRewardsContextType {
@@ -35,7 +39,8 @@ interface EcoRewardsContextType {
   recentEarnedToast: { points: number; reason: string } | null;
   levelUpModalData: { newTier: EcoTier; rewardName: string } | null;
   earnPoints: (amount: number, reason: string, category?: EcoActivity['category'], carbonKg?: number) => void;
-  redeemReward: (rewardId: string, cost: number, title: string) => { success: boolean; code?: string; message?: string };
+  redeemReward: (rewardId: string, cost: number, title: string) => Promise<{ success: boolean; code?: string; message?: string }>;
+  notice: string;
   dismissLevelUpModal: () => void;
   dismissToast: () => void;
 }
@@ -64,84 +69,34 @@ const getNextTier = (tier: EcoTier): { next: EcoTier | null; threshold: number }
 const EcoRewardsContext = createContext<EcoRewardsContextType | undefined>(undefined);
 
 export const EcoRewardsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [points, setPoints] = useState<number>(() => {
-    const saved = localStorage.getItem('darshana_eco_points');
-    return saved !== null ? parseInt(saved, 10) : 620;
-  });
-
-  const [lifetimePoints, setLifetimePoints] = useState<number>(() => {
-    const saved = localStorage.getItem('darshana_eco_lifetime');
-    return saved !== null ? parseInt(saved, 10) : 840;
-  });
-
-  const [streak, setStreak] = useState<number>(() => {
-    const saved = localStorage.getItem('darshana_eco_streak');
-    return saved !== null ? parseInt(saved, 10) : 3;
-  });
-
-  const [activities, setActivities] = useState<EcoActivity[]>(() => {
-    const saved = localStorage.getItem('darshana_eco_activities');
-    if (saved) {
-      try { return JSON.parse(saved); } catch {}
+  const {user,loading}=useAuth()
+  const [recentEarnedToast,setRecentEarnedToast]=useState<{points:number;reason:string}|null>(null)
+  const [levelUpModalData,setLevelUpModalData]=useState<{newTier:EcoTier;rewardName:string}|null>(null)
+  const [notice,setNotice]=useState('')
+  const empty={points:0,lifetimePoints:0,streak:0,activities:[] as EcoActivity[],redeemedRewards:[] as RedeemedReward[]}
+  const [wallet,setWallet]=useState(empty)
+  const {points,lifetimePoints,streak,activities,redeemedRewards}=wallet
+  const epoch=React.useRef(0),busy=React.useRef(false)
+  useEffect(()=>{
+    setWallet(empty)
+    setRecentEarnedToast(null)
+    setLevelUpModalData(null)
+    setNotice('')
+    const load=()=>{
+      if(loading||busy.current)return
+      const id=++epoch.current
+      request('/eco').then(data=>{if(id===epoch.current){setWallet(data);setNotice('')}})
+        .catch(e=>{if(id===epoch.current)setNotice(e.message)})
     }
-    return [
-      {
-        id: 'act-1',
-        action: 'Chose Vande Bharat Express train over flight',
-        points: 75,
-        carbonSavedKg: 28.5,
-        timestamp: new Date(Date.now() - 86400000).toISOString(),
-        category: 'transport'
-      },
-      {
-        id: 'act-2',
-        action: 'Stayed at certified heritage homestay in Jaipur',
-        points: 50,
-        carbonSavedKg: 12.0,
-        timestamp: new Date(Date.now() - 172800000).toISOString(),
-        category: 'stay'
-      },
-      {
-        id: 'act-3',
-        action: 'Booked verified local walking guide (supporting local community)',
-        points: 40,
-        carbonSavedKg: 5.4,
-        timestamp: new Date(Date.now() - 259200000).toISOString(),
-        category: 'guide'
-      }
-    ];
-  });
-
-  const [redeemedRewards, setRedeemedRewards] = useState<RedeemedReward[]>(() => {
-    const saved = localStorage.getItem('darshana_eco_redeemed');
-    if (saved) {
-      try { return JSON.parse(saved); } catch {}
-    }
-    return [];
-  });
-
-  const [recentEarnedToast, setRecentEarnedToast] = useState<{ points: number; reason: string } | null>(null);
-  const [levelUpModalData, setLevelUpModalData] = useState<{ newTier: EcoTier; rewardName: string } | null>(null);
-
-  useEffect(() => {
-    localStorage.setItem('darshana_eco_points', points.toString());
-  }, [points]);
-
-  useEffect(() => {
-    localStorage.setItem('darshana_eco_lifetime', lifetimePoints.toString());
-  }, [lifetimePoints]);
-
-  useEffect(() => {
-    localStorage.setItem('darshana_eco_streak', streak.toString());
-  }, [streak]);
-
-  useEffect(() => {
-    localStorage.setItem('darshana_eco_activities', JSON.stringify(activities));
-  }, [activities]);
-
-  useEffect(() => {
-    localStorage.setItem('darshana_eco_redeemed', JSON.stringify(redeemedRewards));
-  }, [redeemedRewards]);
+    load()
+    window.addEventListener('focus',load)
+    return ()=>{epoch.current++;busy.current=false;window.removeEventListener('focus',load)}
+  },[user?.id,loading])
+  useEffect(()=>{
+    if(!recentEarnedToast)return
+    const timer=setTimeout(()=>setRecentEarnedToast(null),4500)
+    return ()=>clearTimeout(timer)
+  },[recentEarnedToast])
 
   const tier = getTierFromPoints(lifetimePoints);
   const { next: nextTier, threshold: nextTierThreshold } = getNextTier(tier);
@@ -151,81 +106,46 @@ export const EcoRewardsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     ? Math.min(100, Math.max(0, Math.round(((lifetimePoints - prevTierThreshold) / (nextTierThreshold - prevTierThreshold)) * 100)))
     : 100;
 
-  const carbonSavedKg = Math.round((lifetimePoints * 0.35) * 10) / 10;
-
-  const earnPoints = (amount: number, reason: string, category: EcoActivity['category'] = 'bonus', carbonKg?: number) => {
-    const calcCarbon = carbonKg || Math.round((amount * 0.35) * 10) / 10;
-    
-    const prevLifetime = lifetimePoints;
-    const nextLifetime = prevLifetime + amount;
-    const prevTier = getTierFromPoints(prevLifetime);
-    const newTier = getTierFromPoints(nextLifetime);
-
-    setPoints(prev => prev + amount);
-    setLifetimePoints(nextLifetime);
-    setStreak(prev => prev + 1);
-
-    const newActivity: EcoActivity = {
-      id: `act-${Date.now()}`,
-      action: reason,
-      points: amount,
-      carbonSavedKg: calcCarbon,
-      timestamp: new Date().toISOString(),
-      category
-    };
-
-    setActivities(prev => [newActivity, ...prev]);
-
-    // Visual confetti burst
-    triggerConfetti({ count: 45, originY: 0.7 });
-
-    setRecentEarnedToast({ points: amount, reason });
-    setTimeout(() => {
-      setRecentEarnedToast(null);
-    }, 4500);
-
-    if (newTier !== prevTier) {
-      setTimeout(() => {
-        triggerConfetti({ count: 90, originY: 0.4 });
-        setLevelUpModalData({
-          newTier,
-          rewardName: `${newTier} Tier Badge & Exclusive Perks`
-        });
-      }, 500);
-    }
-  };
-
-  const redeemReward = (rewardId: string, cost: number, title: string) => {
-    if (points < cost) {
-      return { success: false, message: `Need ${cost - points} more eco-points to unlock this reward.` };
-    }
-
-    const code = `ECO-${title.substring(0, 4).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    setPoints(prev => prev - cost);
-
-    const newRedemption: RedeemedReward = {
-      id: `red-${Date.now()}`,
-      rewardId,
-      title,
-      code,
-      cost,
-      redeemedAt: new Date().toISOString()
-    };
-
-    setRedeemedRewards(prev => [newRedemption, ...prev]);
-    triggerConfetti({ count: 35, originY: 0.6 });
-
-    return { success: true, code, message: `Successfully redeemed "${title}"!` };
-  };
-
+  const carbonSavedKg=Math.round(activities.reduce((n,a)=>n+a.carbonSavedKg,0)*10)/10
+  async function change(path:string,body:unknown){
+    if(busy.current||loading)throw Error('Please wait for your balance.')
+    const id=++epoch.current
+    busy.current=true
+    setNotice('')
+    try{
+      const data=await request<typeof wallet>(path,'POST',body)
+      if(id!==epoch.current)return
+      setWallet(data)
+      return data
+    }finally{if(id===epoch.current)busy.current=false}
+  }
+  const earnPoints=async(_amount:number,_reason:string,category:EcoActivity['category']='bonus')=>{
+    try{
+      const updated=await change('/eco/earn',{category})
+      if(!updated)return
+      const [entry]=updated.activities
+      triggerConfetti({count:45,originY:0.7})
+      setRecentEarnedToast({points:entry.points,reason:entry.action})
+      const newTier=getTierFromPoints(updated.lifetimePoints)
+      if(newTier!==tier)setLevelUpModalData({newTier,rewardName:newTier+' Tier Badge'})
+    }catch(e){setNotice(e.message)}
+  }
+  const redeemReward=async(rewardId:string)=>{
+    try{
+      const updated=await change('/eco/redeem',{rewardId})
+      if(!updated)return {success:false}
+      triggerConfetti({count:35,originY:0.6})
+      const [voucher]=updated.redeemedRewards
+      return {success:true,code:voucher.code,message:'Redeemed '+voucher.title}
+    }catch(e){return {success:false,message:e.message}}
+  }
   const dismissLevelUpModal = () => setLevelUpModalData(null);
   const dismissToast = () => setRecentEarnedToast(null);
 
   return (
     <EcoRewardsContext.Provider
       value={{
-        points,
+        notice,points,
         lifetimePoints,
         tier,
         nextTier,

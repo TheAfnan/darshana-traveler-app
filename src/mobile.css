@@ -1,0 +1,12 @@
+/* Stack Lucknow stay details above the rate and booking action on phones. */
+@media (max-width: 639px) {
+  main section:has(#destination-search) [class~="grid-cols-[auto_1fr]"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main section:has(#destination-search) [class~="grid-cols-[auto_1fr]"] .flex {
+    flex-wrap: wrap;
+  }
+  main #route-planner > *, main #route-planner input { min-width: 0; max-width: 100%; }
+  main form { overflow-wrap: anywhere; }
+  [role="dialog"] { max-width: 100vw; max-height: 100dvh; overflow-y: auto; }
+}

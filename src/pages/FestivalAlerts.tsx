@@ -8,6 +8,7 @@ interface Festival {
   _id: string;
   name: string;
   region: string;
+  location?: string;
   date: string;
   description: string;
   subscribers: string[];
@@ -20,7 +21,7 @@ interface GroupedFestivals {
 }
 
 const FestivalAlerts: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated,user } = useAuth();
   const navigate = useNavigate();
   const [festivals, setFestivals] = useState<Festival[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,101 +35,29 @@ const FestivalAlerts: React.FC = () => {
   });
 
   // Sample festivals data for demo (when API doesn't return data)
-  const sampleFestivals: Festival[] = [
-    // Past month (October 2025)
-    {
-      _id: 'durga-puja-2025',
-      name: 'Durga Puja',
-      region: 'East India',
-      date: '2025-10-21',
-      description: 'The grand festival celebrating Goddess Durga with elaborate pandals, cultural performances, and community gatherings across Kolkata and Bengal.',
-      subscribers: []
-    },
-    {
-      _id: 'dussehra-2025',
-      name: 'Dussehra / Vijayadashami',
-      region: 'North India',
-      date: '2025-10-23',
-      description: 'Victory of good over evil celebrated with Ramlila performances and burning of Ravana effigies in Delhi, Varanasi, and across India.',
-      subscribers: []
-    },
-    // This month (November 2025)
-    {
-      _id: 'diwali-2025',
-      name: 'Diwali - Festival of Lights',
-      region: 'North India',
-      date: '2025-11-12',
-      description: 'The biggest festival of India! Celebrate with diyas, fireworks, rangoli, sweets, and family gatherings. Best experienced in Jaipur, Varanasi, and Amritsar.',
-      subscribers: []
-    },
-    {
-      _id: 'bhai-dooj-2025',
-      name: 'Bhai Dooj',
-      region: 'North India',
-      date: '2025-11-14',
-      description: 'A celebration of the bond between brothers and sisters, with tilak ceremonies and gift exchanges.',
-      subscribers: []
-    },
-    {
-      _id: 'chhath-puja-2025',
-      name: 'Chhath Puja',
-      region: 'East India',
-      date: '2025-11-16',
-      description: 'Ancient Hindu festival dedicated to Sun God. Devotees fast and offer prayers at riverbanks. Best seen in Bihar and Eastern UP.',
-      subscribers: []
-    },
-    {
-      _id: 'kartik-purnima-2025',
-      name: 'Kartik Purnima',
-      region: 'Central India',
-      date: '2025-11-27',
-      description: 'Sacred full moon day with Dev Deepawali celebrations in Varanasi. Thousands of diyas light up the ghats.',
-      subscribers: []
-    },
-    // Next month (December 2025)
-    {
-      _id: 'hornbill-2025',
-      name: 'Hornbill Festival',
-      region: 'North-East India',
-      date: '2025-12-01',
-      description: 'The "Festival of Festivals" in Nagaland showcasing tribal culture, traditional dances, music, and local cuisine. A must-visit!',
-      subscribers: []
-    },
-    {
-      _id: 'rann-utsav-2025',
-      name: 'Rann Utsav',
-      region: 'West India',
-      date: '2025-12-10',
-      description: 'Experience the magical white desert of Kutch under full moon. Folk music, handicrafts, and luxury tent stays await.',
-      subscribers: []
-    },
-    {
-      _id: 'christmas-goa-2025',
-      name: 'Christmas in Goa',
-      region: 'West India',
-      date: '2025-12-25',
-      description: 'Celebrate Christmas with Portuguese-influenced traditions, midnight masses at heritage churches, and beach parties.',
-      subscribers: []
-    },
-    {
-      _id: 'konark-dance-2025',
-      name: 'Konark Dance Festival',
-      region: 'East India',
-      date: '2025-12-20',
-      description: 'Classical dance performances against the backdrop of the magnificent Sun Temple. Odissi, Bharatanatyam, and more.',
-      subscribers: []
-    }
-  ];
-
+  const [busy,setBusy]=useState(false)
+  const addReminder=(f:Festival)=>{
+    const date=f.date.split('-').join('')
+    const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z')
+    const event=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DarShana//Festival Alerts//EN',
+      'BEGIN:VEVENT','UID:'+f._id+'@darshana','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date,
+      'SUMMARY:'+f.name,'LOCATION:'+(f.location||f.region).replace(/,/g,'\\,'),
+      'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Festival tomorrow',
+      'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([event],{type:'text/calendar;charset=utf-8'}))
+    link.download=f._id+'.ics'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+  }
   const groupedFestivals = useMemo<GroupedFestivals>(() => {
-    // Use sample data if API returns empty
-    const dataToGroup = festivals.length > 0 ? festivals : sampleFestivals;
+    const dataToGroup = festivals;
     
     const now = new Date();
     const currentIndex = now.getFullYear() * 12 + now.getMonth();
     return dataToGroup.reduce<GroupedFestivals>(
       (acc, fest) => {
-        const festDate = new Date(fest.date);
+        const festDate = new Date(fest.date+'T12:00:00');
         if (Number.isNaN(festDate.getTime())) {
           acc.upcoming.push(fest);
           return acc;
@@ -144,7 +73,7 @@ const FestivalAlerts: React.FC = () => {
       },
       { past: [], current: [], upcoming: [] }
     );
-  }, [festivals, sampleFestivals]);
+  }, [festivals]);
 
   const regions = [
     'All',
@@ -156,49 +85,30 @@ const FestivalAlerts: React.FC = () => {
     'North-East India'
   ];
 
-  useEffect(() => {
-    fetchFestivals();
-  }, [selectedRegion]);
-
-  const fetchFestivals = async () => {
-    setIsLoading(true);
-    setError('');
-    const response = await festivalApi.getAlerts(selectedRegion);
-    if (response.success && response.data) {
-      const data = response.data as any;
-      setFestivals(data.alerts || []);
-    } else {
-      setError((response as any).error || 'Failed to fetch festivals');
-    }
-    setIsLoading(false);
-  };
-
-  const handleSubscribe = async (festival: Festival) => {
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-    const response = await festivalApi.subscribeToFestival(festival._id, selectedRegion);
-    if (response.success) {
-      setSubscribedFestivals([...subscribedFestivals, festival._id]);
-    } else {
-      setError((response as any).error || 'Failed to subscribe');
-    }
-  };
-
-  const handleUnsubscribe = async (festival: Festival) => {
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-    const response = await festivalApi.unsubscribeFromFestival(festival._id);
-    if (response.success) {
-      setSubscribedFestivals(subscribedFestivals.filter(id => id !== festival._id));
-    } else {
-      setError((response as any).error || 'Failed to unsubscribe');
-    }
-  };
-
+  const version=React.useRef(0)
+  useEffect(()=>{
+    const id=++version.current
+    setIsLoading(true);setError('');setBusy(false);setSubscribedFestivals([])
+    festivalApi.getAlerts(selectedRegion).then(response=>{
+      if(version.current!==id)return
+      setFestivals(response.data?.alerts||[])
+      setSubscribedFestivals(response.data?.subscribed||[])
+      if(!response.success)setError(response.error||'Unable to load alerts.')
+      setIsLoading(false)
+    })
+    return ()=>{version.current++}
+  },[selectedRegion,user?.id])
+  const toggleAlert=async(festival:Festival,subscribed:boolean)=>{
+    if(!isAuthenticated){navigate('/login');return}
+    if(busy)return
+    const id=version.current
+    setBusy(true);setError('')
+    const result=subscribed?await festivalApi.unsubscribeFromFestival(festival._id):await festivalApi.subscribeToFestival(festival._id,selectedRegion)
+    if(version.current!==id)return
+    if(result.success)setSubscribedFestivals(result.data.subscribed)
+    else setError(result.error||'Unable to update your reminders.')
+    setBusy(false)
+  }
   const toggleSection = (key: string) => {
     setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
   };
@@ -246,7 +156,7 @@ const FestivalAlerts: React.FC = () => {
               Festival Alerts
             </h1>
             <p className="text-lg text-gray-600 max-w-xl mx-auto">
-              Subscribe to festival notifications in your region and never miss a celebration
+              Subscribe here, then add the reminder to your calendar for notifications.
             </p>
           </div>
 
@@ -321,21 +231,21 @@ const FestivalAlerts: React.FC = () => {
             <div className="space-y-8">
               {[
                 {
-                  title: 'Past Month Alerts',
-                  subtitle: 'Events that happened last month — catch up on recaps & highlights',
+                  title: 'Past Alerts',
+                  subtitle: 'Earlier festivals and cultural celebrations',
                   key: 'past' as const,
                   gradient: 'from-slate-500 to-gray-600',
                   bgGlow: 'bg-gray-200/30'
                 },
                 {
                   title: 'This Month',
-                  subtitle: 'Live festivals currently happening across India',
+                  subtitle: 'Celebrations in India this month',
                   key: 'current' as const,
                   gradient: 'from-green-500 to-teal-500',
                   bgGlow: 'bg-teal-200/30'
                 },
                 {
-                  title: 'Next Month',
+                  title: 'Upcoming Festivals',
                   subtitle: 'Plan ahead for upcoming celebrations and destinations',
                   key: 'upcoming' as const,
                   gradient: 'from-purple-500 to-pink-500',
@@ -395,8 +305,8 @@ const FestivalAlerts: React.FC = () => {
                           <div className="space-y-6">
                             {list.map((festival) => {
                               const isSubscribed = subscribedFestivals.includes(festival._id);
-                              const mapQuery = encodeURIComponent(festival.region || festival.name);
-                              const formattedDate = new Date(festival.date).toLocaleDateString(undefined, {
+                              const mapQuery = encodeURIComponent(festival.location || festival.region || festival.name);
+                              const formattedDate = new Date(festival.date+'T12:00:00').toLocaleDateString(undefined, {
                                 weekday: 'long',
                                 day: 'numeric',
                                 month: 'long',
@@ -459,13 +369,8 @@ const FestivalAlerts: React.FC = () => {
 
                                       {/* Subscribe Button */}
                                       <button
-                                        onClick={() => {
-                                          if (isSubscribed) {
-                                            handleUnsubscribe(festival);
-                                          } else {
-                                            handleSubscribe(festival);
-                                          }
-                                        }}
+                                        disabled={busy||(!isSubscribed&&festival.date<new Date(Date.now()+19800000).toISOString().slice(0,10))}
+                                        onClick={()=>toggleAlert(festival,isSubscribed)}
                                         className={`
                                           mt-6 w-full py-3.5 rounded-xl font-bold text-sm transition-all duration-300 flex items-center justify-center gap-2
                                           transform hover:scale-[1.02] active:scale-[0.98]
@@ -476,8 +381,9 @@ const FestivalAlerts: React.FC = () => {
                                         `}
                                       >
                                         <Bell size={16} className={isSubscribed ? '' : 'animate-pulse'} />
-                                        {isSubscribed ? 'Subscribed ✓' : 'Subscribe'}
+                                        {isSubscribed ? 'Subscribed ✓' : festival.date<new Date(Date.now()+19800000).toISOString().slice(0,10)?'Past event':'Subscribe'}
                                       </button>
+                                      {isSubscribed&&<button onClick={()=>addReminder(festival)} className="w-full mt-2 text-xs font-bold text-purple-700">Add a one-day reminder to calendar</button>}
                                     </div>
                                   </div>
                                 </div>

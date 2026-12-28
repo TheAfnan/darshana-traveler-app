@@ -83,7 +83,7 @@ const SafetyDashboard: React.FC = () => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
-  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,shareLiveLocation,silentAlert}=useSafety(true,showToast);
+  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,silentAlert}=useSafety(true,showToast);
 
   useEffect(() => {
 
@@ -260,7 +260,7 @@ const SafetyDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
               <Share2 className="w-6 h-6" />
             </div>
-            <span className="font-semibold text-xs text-slate-200">Share Location</span>
+            <span className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing':'Share Location'}</span>
           </button>
           <button onClick={handleFakeCall} className="bg-slate-900 p-4 rounded-2xl flex flex-col items-center gap-2 hover:bg-slate-800 transition-all border border-slate-800 group">
             <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">

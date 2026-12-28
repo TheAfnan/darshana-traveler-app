@@ -85,7 +85,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
-  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,shareLiveLocation,silentAlert}=useSafety(isOpen,showToast);
+  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,silentAlert}=useSafety(isOpen,showToast);
 
 
 
@@ -293,7 +293,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                       <Share2 className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-semibold text-xs text-slate-200">Share Location</div>
+                      <div className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing':'Share Location'}</div>
                       <div className="text-[10px] text-slate-400">GPS Link</div>
                     </div>
                   </button>
