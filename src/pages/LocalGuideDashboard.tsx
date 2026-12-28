@@ -21,7 +21,8 @@ import {
   Edit3,
   ExternalLink
 } from 'lucide-react';
-import { getStoredGuides, type Guide } from '../api/guides';
+import {request} from '../services/api';
+import { type Guide } from '../api/guides';
 
 interface BookingRequest {
   id: string;
@@ -34,58 +35,32 @@ interface BookingRequest {
   notes: string;
 }
 
-const SAMPLE_BOOKING_REQUESTS: BookingRequest[] = [
-  {
-    id: 'req-101',
-    travelerName: 'Sarah Jenkins',
-    travelerEmail: 'sarah.j@travel.com',
-    date: '2026-09-15',
-    travelers: 2,
-    totalFee: 3600,
-    status: 'pending',
-    notes: 'Visiting Taj Mahal sunrise, interested in architecture and heritage street food.'
-  },
-  {
-    id: 'req-102',
-    travelerName: 'David Miller',
-    travelerEmail: 'david.m@uktravel.co.uk',
-    date: '2026-09-22',
-    travelers: 4,
-    totalFee: 7200,
-    status: 'confirmed',
-    notes: 'Family walking tour of historic monuments and traditional artisans.'
-  }
-];
-
 export const LocalGuideDashboard: React.FC = () => {
   const [activeGuide, setActiveGuide] = useState<Guide | null>(null);
-  const [bookings, setBookings] = useState<BookingRequest[]>(SAMPLE_BOOKING_REQUESTS);
+  const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [dailyRate, setDailyRate] = useState<number>(1800);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  useEffect(() => {
-    // Load first verified guide or user's registered guide
-    const stored = getStoredGuides();
-    const verified = stored.find(g => g.status === 'approved') || stored[0];
-    if (verified) {
-      setActiveGuide(verified);
-      setDailyRate(verified.pricePerDay || 1800);
-    }
-  }, []);
-
-  const handleUpdateRate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (activeGuide) {
-      activeGuide.pricePerDay = Number(dailyRate);
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
-    }
-  };
-
-  const handleStatusChange = (reqId: string, newStatus: 'confirmed' | 'completed') => {
-    setBookings(prev => prev.map(b => b.id === reqId ? { ...b, status: newStatus } : b));
-  };
-
+  const [notice,setNotice]=useState('Loading…')
+  const load=async()=>{
+    try{
+      const data=await request('/guide/dashboard')
+      setActiveGuide(data.guide);setBookings(data.requests);setDailyRate(data.guide?.pricePerDay||1800)
+      setNotice(data.guide?.status||'Apply to become a guide')
+    }catch(e){setNotice(e.message)}
+  }
+  useEffect(()=>{void load()},[])
+  const handleUpdateRate=async(e:React.FormEvent)=>{
+    e.preventDefault()
+    try{
+      const guide=await request('/guide/rate','PUT',{pricePerDay:Number(dailyRate)})
+      setActiveGuide(guide);setSavedSuccess(true);setTimeout(()=>setSavedSuccess(false),3000)
+    }catch(err){alert(err.message)}
+  }
+  const handleStatusChange=async(id:string,status:string)=>{
+    try{await request('/guide/requests/'+id,'PUT',{status});await load()}catch(err){alert(err.message)}
+  }
+  const completed=bookings.filter(item=>item.status==='completed')
   return (
     <div className="min-h-screen bg-[#faf9f6] text-slate-900 font-sans pb-20">
       
@@ -100,7 +75,7 @@ export const LocalGuideDashboard: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Guide Partner Portal</h1>
                 <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full uppercase">
-                  Verified Partner
+                  {notice}
                 </span>
               </div>
               <p className="text-xs text-slate-500">Manage your daily rate, bookings, and verified public profile.</p>
@@ -132,16 +107,16 @@ export const LocalGuideDashboard: React.FC = () => {
           <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Earnings</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900">₹42,800</span>
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">+18% this month</span>
+              <span className="text-2xl font-bold text-slate-900">₹{completed.reduce((n,b)=>n+b.totalFee,0).toLocaleString('en-IN')}</span>
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Completed tours</span>
             </div>
           </div>
 
           <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs space-y-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Tours Guided</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900">28</span>
-              <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">100% Completed</span>
+              <span className="text-2xl font-bold text-slate-900">{completed.length}</span>
+              <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">{bookings.length} requests</span>
             </div>
           </div>
 
@@ -150,9 +125,9 @@ export const LocalGuideDashboard: React.FC = () => {
             <div className="flex items-baseline justify-between">
               <span className="text-2xl font-bold text-amber-600 flex items-center gap-1">
                 <Star size={18} className="fill-amber-500" />
-                4.98
+                {activeGuide?.rating||'—'}
               </span>
-              <span className="text-xs text-slate-500 font-medium">214 reviews</span>
+              <span className="text-xs text-slate-500 font-medium">{activeGuide?.reviews||0} reviews</span>
             </div>
           </div>
 
@@ -161,9 +136,9 @@ export const LocalGuideDashboard: React.FC = () => {
             <div className="flex items-baseline justify-between">
               <span className="text-base font-bold text-emerald-600 flex items-center gap-1">
                 <ShieldCheck size={16} />
-                Govt Verified
+                {activeGuide?.status||'Not registered'}
               </span>
-              <span className="text-xs text-slate-400 font-mono">MOT-CERTIFIED</span>
+              <span className="text-xs text-slate-400 font-mono">{activeGuide?.govtId}</span>
             </div>
           </div>
         </div>
@@ -232,6 +207,7 @@ export const LocalGuideDashboard: React.FC = () => {
                             Accept Request
                           </button>
                         )}
+                        {booking.status==='pending' && <button onClick={()=>handleStatusChange(booking.id,'declined')} className="text-red-700 text-xs">Decline</button>}
                         {booking.status === 'confirmed' && (
                           <button
                             onClick={() => handleStatusChange(booking.id, 'completed')}

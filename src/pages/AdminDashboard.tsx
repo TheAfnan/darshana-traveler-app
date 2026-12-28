@@ -58,12 +58,12 @@ export const AdminDashboard: React.FC = () => {
       setPendingGuides(pending);
       setApprovedGuides(all);
     } catch (err) {
-      console.warn('Error loading admin guide data:', err);
+      setActionNotice(err.message);
     }
   };
 
   const handleApprove = async (guideId: string, guideName: string) => {
-    const res = await approveGuideApplication(guideId);
+    const res = await approveGuideApplication(guideId).catch(err=>{setActionNotice(err.message);return {success:false}});
     if (res.success) {
       setActionNotice(`✅ Guide "${guideName}" approved! They are now live on the public Local Guides directory.`);
       await loadGuideData();
@@ -72,7 +72,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleReject = async (guideId: string, guideName: string) => {
-    const res = await rejectGuideApplication(guideId);
+    const res = await rejectGuideApplication(guideId).catch(err=>{setActionNotice(err.message);return {success:false}});
     if (res.success) {
       setActionNotice(`❌ Application for "${guideName}" has been rejected.`);
       await loadGuideData();
@@ -160,14 +160,14 @@ export const AdminDashboard: React.FC = () => {
           <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs space-y-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Platform Inquiries</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900">48</span>
-              <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">100% Response</span>
+              <span className="text-2xl font-bold text-slate-900">{orders.length}</span>
+              <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">Travel requests</span>
             </div>
           </div>
           <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs space-y-1">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Safety & Verification</span>
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-emerald-600">100%</span>
+              <span className="text-2xl font-bold text-emerald-600">{approvedGuides.filter(g=>g.verified).length}</span>
               <span className="text-xs font-semibold text-slate-600 bg-stone-100 px-2 py-0.5 rounded-md">Govt ID Checked</span>
             </div>
           </div>

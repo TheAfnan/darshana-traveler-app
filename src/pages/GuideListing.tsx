@@ -59,10 +59,9 @@ export const GuideListing: React.FC = () => {
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const data = fetchAllApprovedGuidesSync();
-    if (data && data.length > 0) {
-      setGuides(data);
-    }
+    let active=true
+    fetchAllGuides().then(live=>{if(active)setGuides([...live,...fetchAllApprovedGuidesSync()])}).catch(err=>{if(active)alert(err.message)})
+    return ()=>{active=false}
   }, []);
 
   const scrollCarousel = (direction: 'left' | 'right') => {
@@ -108,18 +107,7 @@ export const GuideListing: React.FC = () => {
 
     setBookingSubmitting(true);
     try {
-      await submitGuideRequest(
-        selectedGuide._id,
-        'official_booking',
-        bookingMessage || `Booking inquiry for ${selectedGuide.name} on ${bookingDate || 'upcoming dates'} for ${travelersCount} travelers.`,
-        localStorage.getItem('token') || '',
-        {
-          name: selectedGuide.name,
-          email: selectedGuide.email,
-          date: bookingDate,
-          travelers: travelersCount
-        }
-      );
+      await submitGuideRequest(selectedGuide._id,bookingMessage.trim()||'Guide enquiry in '+selectedGuide.location,bookingDate,travelersCount);
       setBookingSuccess(true);
       setTimeout(() => {
         setBookingSuccess(false);
@@ -128,7 +116,7 @@ export const GuideListing: React.FC = () => {
         setBookingDate('');
       }, 2000);
     } catch (err) {
-      console.warn('Booking error:', err);
+      alert(err.message);
     } finally {
       setBookingSubmitting(false);
     }
@@ -145,7 +133,7 @@ export const GuideListing: React.FC = () => {
             <div className="space-y-3 max-w-3xl">
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-amber-100 border border-amber-200 text-amber-900">
                 <ShieldCheck size={13} className="text-amber-700" />
-                <span>Govt Certified Local Guides</span>
+                <span>Local guide directory</span>
               </div>
               
               <h1 className="text-3xl sm:text-5xl font-serif font-extrabold tracking-tight leading-tight text-slate-900">
@@ -382,7 +370,7 @@ export const GuideListing: React.FC = () => {
                     </span>
                     <span className="px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-emerald-400 border border-emerald-500/40 text-[11px] font-bold rounded-full flex items-center gap-1">
                       <ShieldCheck size={12} />
-                      <span>Govt Verified</span>
+                      <span>{featuredGuide.verified?'Verified':'Example profile'}</span>
                     </span>
                   </div>
 
@@ -464,7 +452,7 @@ export const GuideListing: React.FC = () => {
                 <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
                   <span className="px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-emerald-400 text-[10px] font-bold rounded-full flex items-center gap-1 border border-white/10">
                     <ShieldCheck size={11} />
-                    <span>Verified</span>
+                    <span>{guide.verified?'Verified':'Example profile'}</span>
                   </span>
 
                   <div className="px-2.5 py-1 bg-slate-950/80 backdrop-blur-md text-amber-300 text-xs font-bold rounded-full flex items-center gap-1 border border-white/10">
@@ -559,7 +547,7 @@ export const GuideListing: React.FC = () => {
                 <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
                   <span className="px-3 py-1 bg-emerald-600 text-white text-[11px] font-bold rounded-full flex items-center gap-1">
                     <ShieldCheck size={12} />
-                    <span>Govt Certified</span>
+                    <span>{selectedGuide.verified?'Verified':'Guide matching request'}</span>
                   </span>
                   <span className="px-2.5 py-1 bg-slate-950/80 text-amber-300 text-xs font-bold rounded-full flex items-center gap-1">
                     <Star size={11} className="fill-amber-400 text-amber-400" />
@@ -611,13 +599,13 @@ export const GuideListing: React.FC = () => {
                     <CheckCircle2 size={32} className="text-emerald-600 mx-auto" />
                     <h4 className="font-bold text-base text-slate-900">Request Sent!</h4>
                     <p className="text-xs text-slate-500">
-                      {selectedGuide.name} will contact you shortly to confirm your booking.
+                      Track the request under My Bookings.
                     </p>
                   </div>
                 ) : (
                   <form onSubmit={handleBookingSubmit} className="pt-3 border-t border-stone-200 space-y-4">
                     <h4 className="text-xs font-bold uppercase text-slate-900">
-                      Book Tour with {selectedGuide.name}
+                      {selectedGuide.verified?'Book Tour with '+selectedGuide.name:'Request a guide in '+selectedGuide.location}
                     </h4>
 
                     <div className="grid grid-cols-2 gap-3">

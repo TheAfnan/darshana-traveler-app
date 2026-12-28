@@ -95,26 +95,26 @@ export const BecomeGuide: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !email.trim()) return;
+    if (![fullName,email,phone,govtIdNumber].every(x=>x.trim()))return alert('Please provide your name, email, phone and licence number.');
 
     setIsSubmitting(true);
     try {
       await registerNewGuide({
         name: fullName,
         email,
-        phone: phone || '+91 98765 43210',
+        phone,
         location: cityLocation,
         specialties: selectedSpecialties,
         languages: selectedLanguages,
         pricePerDay: Number(pricePerDay) || 1500,
-        experience: Number(experienceYears) || 3,
-        govtId: govtIdNumber || `MOT-IN-UP-${Math.floor(1000 + Math.random() * 9000)}`,
+        experience: Number(experienceYears) || 0,
+        govtId: govtIdNumber,
         bio: bio || `Certified local guide with ${experienceYears} years of experience leading tours across ${cityLocation}.`,
         profileImage: selectedAvatar
       });
       setIsSubmitted(true);
     } catch (err) {
-      console.warn('Registration error:', err);
+      alert(err.message);
     } finally {
       setIsSubmitting(false);
     }
