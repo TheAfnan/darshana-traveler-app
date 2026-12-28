@@ -48,7 +48,7 @@ export const ARGuide: React.FC = () => {
   const [monumentSearch, setMonumentSearch] = useState('');
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('darshana_gemini_api_key') || import.meta.env.VITE_GEMINI_API_KEY || '';
+    const savedKey = localStorage.getItem('darshana_gemini_api_key') || '' || '';
     setApiKeyInput(savedKey);
   }, []);
 
@@ -66,11 +66,14 @@ export const ARGuide: React.FC = () => {
 
   const hasApiKey = Boolean(
     localStorage.getItem('darshana_gemini_api_key')?.trim() || 
-    import.meta.env.VITE_GEMINI_API_KEY?.trim()
+    ''?.trim()
   );
 
   // Multi-tier camera initialization
+  const session=useRef(0)
+  const camera=useRef<MediaStream|null>(null)
   const startCamera = async () => {
+    const run=++session.current
     setIsRequestingCamera(true);
     setCameraError(null);
 
@@ -94,6 +97,8 @@ export const ARGuide: React.FC = () => {
         },
         audio: false
       });
+      if(run!==session.current){mediaStream.getTracks().forEach(t=>t.stop());return}
+      camera.current=mediaStream
       attachStream(mediaStream);
       return;
     } catch {
@@ -105,6 +110,8 @@ export const ARGuide: React.FC = () => {
         video: true,
         audio: false
       });
+      if(run!==session.current){mediaStream.getTracks().forEach(t=>t.stop());return}
+      camera.current=mediaStream
       attachStream(mediaStream);
       return;
     } catch (err: any) {
@@ -129,20 +136,16 @@ export const ARGuide: React.FC = () => {
     setIsRequestingCamera(false);
   };
 
-  const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
-    }
-    setCameraActive(false);
-  };
-
-  useEffect(() => {
-    startCamera();
-    return () => {
-      stopCamera();
-    };
-  }, []);
+  const stopCamera=()=>{
+    session.current++
+    camera.current?.getTracks().forEach(t=>t.stop())
+    camera.current=null;setStream(null);setCameraActive(false);setIsRequestingCamera(false)
+  }
+  useEffect(()=>{
+    startCamera()
+    return ()=>{session.current++;camera.current?.getTracks().forEach(t=>t.stop())}
+  },[])
+  useEffect(()=>{if(stream&&videoRef.current){videoRef.current.srcObject=stream;void videoRef.current.play().catch(()=>{})}},[stream,cameraActive])
 
   const handleCaptureFrame = () => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -162,19 +165,21 @@ export const ARGuide: React.FC = () => {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      setCapturedImage(dataUrl);
-      stopCamera();
-      runIdentification(dataUrl);
-    };
-    reader.readAsDataURL(file);
-  };
+  const handleFileChange=async(e:React.ChangeEvent<HTMLInputElement>)=>{
+    const file=e.target.files?.[0]; if(!file)return
+    e.target.value=''
+    if(!file.type.startsWith('image/')||file.size>15*1024*1024){setCameraError('Choose an image under 15 MB.');return}
+    try{
+      const photo=await createImageBitmap(file)
+      const scale=Math.min(1,1440/Math.max(photo.width,photo.height))
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.round(photo.width*scale);canvas.height=Math.round(photo.height*scale)
+      canvas.getContext('2d')!.drawImage(photo,0,0,canvas.width,canvas.height)
+      photo.close()
+      const jpeg=canvas.toDataURL('image/jpeg',.8)
+      setCapturedImage(jpeg);stopCamera();runIdentification(jpeg)
+    }catch{setCameraError('Unable to read that image. Try a JPEG or PNG.')}
+  }
 
   const runIdentification = async (dataUrl: string) => {
     setIsScanning(true);
@@ -380,7 +385,7 @@ export const ARGuide: React.FC = () => {
                     </div>
                     <div className="space-y-1 text-white">
                       <p className="font-bold text-base">Analyzing Monument Architecture...</p>
-                      <p className="text-xs text-slate-300">Matching with Gemini 1.5 Flash Vision & Wikipedia Database</p>
+                      <p className="text-xs text-slate-300">Matching with Gemini Vision & Wikipedia Database</p>
                     </div>
                   </div>
                 )}

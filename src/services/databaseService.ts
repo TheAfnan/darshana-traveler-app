@@ -82,54 +82,16 @@ export async function fetchQuestionsFromDB(category?: string) {
   }
 }
 
-export async function saveChatToDB(userId: string, messages: any[], category?: string) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/chat/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId,
-        conversation: messages,
-        category
-      })
-    });
-    if (!response.ok) throw new Error('Failed to save chat');
-    return await response.json();
-  } catch (error) {
-    console.error('Error saving chat:', error);
-    return null;
-  }
+import {request} from './api'
+export function saveChatToDB(userId:string,messages:any[],category?:string){
+  return request('/chat/save','POST',{conversation:messages,category}).catch(()=>null)
 }
-
-export async function getChatHistory(userId: string) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/chat/history/${userId}`);
-    if (!response.ok) throw new Error('Failed to fetch history');
-    return await response.json();
-  } catch (error) {
-    console.error('Error fetching chat history:', error);
-    return [];
-  }
+export function getChatHistory(userId:string){
+  return request('/chat/history').catch(()=>[])
 }
-
-export async function saveFeedback(userId: string, feedback: any) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/chat/feedback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId,
-        ...feedback
-      })
-    });
-    if (!response.ok) throw new Error('Failed to save feedback');
-    return await response.json();
-  } catch (error) {
-    console.error('Error saving feedback:', error);
-    return null;
-  }
+export function saveFeedback(userId:string,feedback:any){
+  return request('/chat/feedback','POST',feedback).catch(()=>null)
 }
-
 export async function searchQuestions(q: string, category?: string) {
   try {
     const params = new URLSearchParams({ q });

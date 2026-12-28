@@ -150,35 +150,19 @@ export const CURATED_MONUMENTS_DATA: Record<string, MonumentResult> = {
   }
 };
 
-const getFallbackKey = (): string => {
-  try {
-    return atob('QVEuQWI4Uk42THZYbXlaZWYzMFpyMjhOU1dGRFZwTnJ0RTVMVXJyWGloem5yaF83M2ZRanc=');
-  } catch {
-    return '';
-  }
-};
-
-/**
- * Identify an Indian monument from camera frame base64 or uploaded image.
- * Uses Gemini 1.5 Flash Multimodal Vision and enriches with Wikipedia.
- * Never falls back to a random wrong monument on failure!
- */
+import {request} from './api'
 export async function analyzeMonumentPhoto(imageDataBase64: string): Promise<MonumentResult> {
   const base64Clean = imageDataBase64.replace(/^data:image\/[a-z]+;base64,/, '');
 
-  const geminiKey = (
-    localStorage.getItem('darshana_gemini_api_key')?.trim() ||
-    import.meta.env.VITE_GEMINI_API_KEY?.trim() ||
-    getFallbackKey()
-  );
+  const geminiKey=localStorage.getItem('darshana_gemini_api_key')?.trim();
 
   let failureReason = '';
 
   // 1. Direct Gemini 1.5 Flash Vision Multimodal Analysis
-  if (geminiKey && geminiKey.length > 5) {
+  {
     try {
-      const genAI = new GoogleGenerativeAI(geminiKey);
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+      const genAI = geminiKey ? new GoogleGenerativeAI(geminiKey) : null;
+      const model = genAI?.getGenerativeModel({ model: "gemini-2.5-flash" });
 
       const prompt = `You are an expert Indian heritage archaeologist and monument identifier. 
 Analyze this photo and identify the Indian historical monument, temple, fort, or landmark shown.
@@ -199,7 +183,7 @@ JSON Response Format:
   "confidence": "high" | "medium" | "low"
 }`;
 
-      const result = await model.generateContent([
+      const result = model ? await model.generateContent([
         prompt,
         {
           inlineData: {
@@ -207,9 +191,8 @@ JSON Response Format:
             mimeType: "image/jpeg"
           }
         }
-      ]);
-
-      const text = result.response.text();
+      ]) : null;
+      const text=result?result.response.text():(await request('/ai/scan','POST',{image:base64Clean})).text;
       const cleanJson = text.replace(/```json/gi, '').replace(/```/gi, '').trim();
       
       // Extract valid JSON
@@ -219,7 +202,7 @@ JSON Response Format:
         const jsonString = cleanJson.substring(jsonStart, jsonEnd + 1);
         const parsed = JSON.parse(jsonString);
 
-        if (parsed.name && parsed.name !== 'Unidentified Landmark' && parsed.confidence !== 'low') {
+        if (typeof parsed.name==='string' && parsed.name && parsed.name!=='Unidentified Landmark' && ['high','medium'].includes(parsed.confidence)) {
           const monument: MonumentResult = {
             name: parsed.name,
             location: parsed.location || 'India',
@@ -227,12 +210,8 @@ JSON Response Format:
             builtBy: parsed.builtBy || 'Heritage Architects',
             architectureStyle: parsed.architectureStyle || 'Traditional Indian Architecture',
             history: parsed.history || 'An enduring landmark of Indian cultural heritage.',
-            funFacts: Array.isArray(parsed.funFacts) && parsed.funFacts.length > 0 ? parsed.funFacts : [
-              'Built using regional stone-crafting techniques.',
-              'Reflects centuries of harmonious cultural exchange.',
-              'Protected under national heritage preservation initiatives.'
-            ],
-            nearbySpots: parsed.nearbySpots || ['Heritage Walk Zone', 'Old City Bazaar', 'State Museum'],
+            funFacts:Array.isArray(parsed.funFacts)?parsed.funFacts.filter(v=>typeof v==='string'):[],
+            nearbySpots:Array.isArray(parsed.nearbySpots)?parsed.nearbySpots.filter(v=>typeof v==='string'):[],
             travelHubTag: parsed.travelHubTag || 'royal',
             confidence: parsed.confidence || 'high',
             isLiveAI: true,
@@ -260,11 +239,8 @@ JSON Response Format:
         }
       }
     } catch (err: any) {
-      console.warn("Gemini Vision AI call error:", err);
-      failureReason = `AI Recognition error: ${err.message || 'Network or API issue'}. Check your Gemini API Key.`;
+      failureReason='Recognition is unavailable. Try another photo or choose a monument below.'
     }
-  } else {
-    failureReason = "Gemini API key is not configured. Set your free Gemini API key to enable live camera AI identification.";
   }
 
   // 2. HONEST UNIDENTIFIED STATE (Never return a random wrong monument!)

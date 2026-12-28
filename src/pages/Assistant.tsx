@@ -25,7 +25,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSISTANT_QA } from '../data/assistantQA';
 import { auth } from '../firebase.config';
-import { fetchQuestionsFromDB, saveChatToDB, saveFeedback } from '../services/databaseService';
+import { getChatHistory, fetchQuestionsFromDB, saveChatToDB, saveFeedback } from '../services/databaseService';
 import { getApiKey, getChatResponse, setCustomApiKey, translateText } from '../services/geminiService';
 import darshanaIcon from '../images/darshana-icon-only.webp';
 
@@ -138,6 +138,11 @@ const Assistant: React.FC = () => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+      setMessages(prev=>prev.slice(0,1));
+      if (currentUser?.emailVerified) getChatHistory(currentUser.uid).then(items=>{
+        if(auth.currentUser?.uid!==currentUser.uid||!Array.isArray(items))return
+        setMessages(prev=>[prev[0],...items.filter(m=>!prev.some(old=>old.id===m.id)),...prev.slice(1)])
+      })
     });
     return () => unsubscribe();
   }, []);
@@ -162,7 +167,7 @@ const Assistant: React.FC = () => {
 
     try {
       if (user) {
-        await saveChatToDB(user.uid, [userMessage]);
+        void saveChatToDB(user.uid, [userMessage]);
       }
 
       const activeLang = (i18n.language === 'hi' ? 'hi' : 'en') as 'en' | 'hi';
@@ -258,7 +263,7 @@ const Assistant: React.FC = () => {
     );
 
     if (user) {
-      await saveFeedback(user.uid, {id, feedback});
+      if(!await saveFeedback(user.uid, {id, feedback}))alert('Unable to save feedback. Please try again.');
     }
   };
 
@@ -378,7 +383,7 @@ const Assistant: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h2 className="font-serif font-bold text-base sm:text-lg text-white">Sarthi AI</h2>
                 <span className="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                  GEMINI 1.5
+                  TRAVEL AI
                 </span>
               </div>
               <p className="text-xs text-emerald-200">Bilingual Cultural Travel Assistant</p>

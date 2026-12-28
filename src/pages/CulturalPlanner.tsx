@@ -73,7 +73,7 @@ const CulturalPlanner: React.FC = () => {
     setIsGenerating(true)
     getDynamicCulturalPlan(dest,date,origin).then(v=>{if(active)setPlan(v)}).catch(()=>{}).finally(()=>{if(active)setIsGenerating(false)})
     fetchTripAdvisorSpots(dest).then(v=>{if(active)setTripAdvisorData(v)}).catch(()=>{})
-    fetchLiveTrainOptions(origin,dest).then(v=>{if(active)setLiveTrainsData(v)}).catch(()=>{})
+    fetchLiveTrainOptions(origin,dest,date).then(v=>{if(active)setLiveTrainsData(v)}).catch(()=>{})
     return ()=>{active=false}
   },[searchParams,refresh])
   const handlePlanSearch=()=>{
@@ -517,10 +517,10 @@ const CulturalPlanner: React.FC = () => {
                   {liveTrainsData.isLive ? '🚆 IRCTC Live Rail Transit' : '🚆 Popular Rail Routes'}
                 </span>
                 <span className="text-xs text-slate-400 font-medium">
-                  {liveTrainsData.isLive ? '• Live via RapidAPI' : '• Direct Transit Schedules'}
+                  {liveTrainsData.isLive ? '• Live via RapidAPI' : '• Sample schedules, verify with IRCTC'}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400">Direct Low-Emission Express Routes ({fromCity} ➔ {toCity})</span>
+              <span className="text-[11px] text-slate-400">Rail options ({fromCity} ➔ {toCity})</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -532,7 +532,7 @@ const CulturalPlanner: React.FC = () => {
                       <span className="text-[10px] text-blue-700 font-semibold">{train.trainType} • Duration: {train.duration}</span>
                     </div>
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                      -{train.co2SavedKg} kg CO2
+                      {train.co2SavedKg ? 'Est. −'+train.co2SavedKg+' kg CO₂' : 'Check fare'}
                     </span>
                   </div>
 

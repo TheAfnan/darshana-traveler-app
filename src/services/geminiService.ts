@@ -1,28 +1,13 @@
 import type { Content } from "@google/generative-ai";
 import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from "@google/generative-ai";
 
-const getFallbackKey = (): string => {
-  try {
-    return atob('QVEuQWI4Uk42THZYbXlaZWYzMFpyMjhOU1dGRFZwTnJ0RTVMVXJyWGloem5yaF83M2ZRanc=');
-  } catch {
-    return '';
-  }
-};
-
-// Get Gemini API Key from custom localStorage, environment, or fallback
-export const getApiKey = (): string => {
-  return (
-    localStorage.getItem('darshana_gemini_api_key')?.trim() ||
-    import.meta.env.VITE_GEMINI_API_KEY?.trim() ||
-    getFallbackKey()
-  );
-};
-
+import {request} from './api';
+export const getApiKey = () => localStorage.getItem('darshana_gemini_api_key')?.trim() || '';
 export const setCustomApiKey = (key: string): void => {
   if (key && key.trim()) {
     const cleanKey = key.trim();
     if (cleanKey.startsWith('gsk_')) {
-      localStorage.setItem('darshana_groq_api_key', cleanKey);
+      localStorage.setItem('darshana_groq_api_key', cleanKey);return;
     }
     localStorage.setItem('darshana_gemini_api_key', cleanKey);
   } else {
@@ -183,7 +168,7 @@ ${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (ह�
     try {
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ 
-        model: "gemini-1.5-flash",
+        model: "gemini-2.5-flash",
         safetySettings 
       });
 
@@ -199,8 +184,11 @@ ${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (ह�
     }
   }
 
-  // Encyclopedic knowledge engine
-  return getOfflineFallbackAnswer(userInput, lang);
+  try {
+    return (await request('/ai/chat','POST',{message:userInput,lang,history:history.slice(-6)})).text
+  } catch {
+    return (lang==='hi'?'ऑफ़लाइन यात्रा गाइड · ':'Offline travel guide · ')+getOfflineFallbackAnswer(userInput,lang);
+  }
 }
 
 // -----------------------------------------------------
@@ -208,11 +196,15 @@ ${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (ह�
 // -----------------------------------------------------
 export async function translateText(text: string, targetLang: 'en' | 'hi'): Promise<string> {
   const apiKey = getApiKey();
-  if (!apiKey || !text.trim()) return text;
+  if (!text.trim())return text;
+  if (!apiKey) {
+    try{return (await request('/ai/translate','POST',{text,target:targetLang})).text}
+    catch{return 'Translation unavailable. Please try again.'}
+  }
 
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = targetLang === 'hi'
       ? `Translate the following travel text into natural, polite Hindi. Return ONLY the translated Hindi text without extra explanations:\n\n${text}`
@@ -221,7 +213,6 @@ export async function translateText(text: string, targetLang: 'en' | 'hi'): Prom
     const result = await model.generateContent(prompt);
     return result.response.text().trim();
   } catch (error) {
-    console.error("Translation error:", error);
-    return text;
+    return 'Translation unavailable. Check your API settings.';
   }
 }

@@ -1,3 +1,4 @@
+import {request} from './api'
 // src/services/irctcRapidApi.ts
 
 export interface LiveTrainOption {
@@ -182,72 +183,20 @@ const AUTHENTIC_TRAIN_SCHEDULES: Record<string, LiveTrainOption[]> = {
   ]
 };
 
-export async function fetchLiveTrainOptions(fromCity: string, toCity: string): Promise<LiveTrainResult> {
+export async function fetchLiveTrainOptions(fromCity: string, toCity: string, date=new Date().toISOString().slice(0,10)): Promise<LiveTrainResult> {
   const fromNorm = fromCity.trim().toLowerCase();
   const toNorm = toCity.trim().toLowerCase();
   const routeKey = `${fromNorm}_${toNorm}`;
 
-  const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
-  const apiHost = 'irctc1.p.rapidapi.com';
-
-  const fromCode = STATION_CODES[fromNorm] || 'NDLS';
-  const toCode = STATION_CODES[toNorm] || 'LKO';
-
-  if (apiKey && apiKey.length > 10) {
-    try {
-      const response = await fetch(`https://${apiHost}/api/v3/trainBetweenStations?fromStationCode=${fromCode}&toStationCode=${toCode}&dateOfJourney=2026-11-01`, {
-        method: 'GET',
-        headers: {
-          'x-rapidapi-key': apiKey,
-          'x-rapidapi-host': apiHost
-        }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
-          const trains: LiveTrainOption[] = data.data.slice(0, 2).map((t: any) => ({
-            trainNumber: t.train_number || '22426',
-            trainName: t.train_name || 'Electric Express',
-            departureTime: t.from_std || '06:10 AM',
-            arrivalTime: t.to_sta || '12:30 PM',
-            duration: t.duration || '6h 20m',
-            fromStationCode: fromCode,
-            toStationCode: toCode,
-            trainType: t.train_name?.toLowerCase().includes('vande') ? 'Vande Bharat' : 'Superfast',
-            co2SavedKg: 5.5,
-            classes: t.class_type || ['CC', 'EC', '3A']
-          }));
-          return { trains, isLive: true };
-        }
-      }
-    } catch (err) {
-      console.warn('IRCTC RapidAPI fetch fallback to curated schedules:', err);
-    }
-  }
-
-  // Fallback authentic data (isLive: false)
-  for (const key of Object.keys(AUTHENTIC_TRAIN_SCHEDULES)) {
-    if (routeKey.includes(key) || key.includes(routeKey)) {
-      return { trains: AUTHENTIC_TRAIN_SCHEDULES[key], isLive: false };
-    }
-  }
-
-  return {
-    trains: [
-      {
-        trainNumber: '22426',
-        trainName: `${toCity} Express Route`,
-        departureTime: '06:10 AM',
-        arrivalTime: '12:45 PM',
-        duration: '6h 35m',
-        fromStationCode: fromCode,
-        toStationCode: toCode,
-        trainType: 'Superfast',
-        co2SavedKg: 5.4,
-        classes: ['CC', 'EC', '3A']
-      }
-    ],
-    isLive: false
-  };
+  const from=STATION_CODES[fromNorm],to=STATION_CODES[toNorm]
+  if(from&&to)try{
+    const data=await request('/rail?'+new URLSearchParams({from,to,date}))
+    const trains:LiveTrainOption[]=(Array.isArray(data.data)?data.data:[]).filter(t=>t.train_number&&t.train_name&&t.from_std&&t.to_sta).slice(0,4).map(t=>({
+      trainNumber:String(t.train_number),trainName:String(t.train_name),departureTime:String(t.from_std),arrivalTime:String(t.to_sta),
+      duration:String(t.duration||'Check with IRCTC'),fromStationCode:from,toStationCode:to,trainType:'Express',co2SavedKg:0,
+      classes:Array.isArray(t.class_type)?t.class_type.map(String):[]
+    }))
+    if(trains.length)return {trains,isLive:true}
+  }catch{}
+  return {trains:AUTHENTIC_TRAIN_SCHEDULES[routeKey]||[],isLive:false}
 }
