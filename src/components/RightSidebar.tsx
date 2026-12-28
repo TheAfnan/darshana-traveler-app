@@ -53,6 +53,9 @@ type MenuItem = {
 const primaryMenuItems: MenuItem[] = [
   { label: 'Home', icon: Home, path: '/' },
   { label: 'My Profile', icon: User, path: '/profile' },
+  { label: 'My Bookings', icon: Luggage, path: '/my-bookings' },
+  { label: 'Book a trip', icon: Plane, path: '/booking' },
+  { label: 'Language', icon: Compass, path: '/language' },
   { label: 'Local Guides Directory', icon: MapPin, path: '/guides' },
   { label: 'Guide Onboarding Portal', icon: Users, path: '/become-guide' },
   { label: 'Festival Alerts', icon: Calendar, path: '/festival-alerts' },

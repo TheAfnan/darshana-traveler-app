@@ -1,3 +1,4 @@
+import {Conversation} from '../components/Guide/Conversation'
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -192,7 +193,8 @@ export const LocalGuideDashboard: React.FC = () => {
                       "{booking.notes}"
                     </p>
 
-                    <div className="flex items-center justify-between pt-1 text-xs">
+                    {['pending','confirmed','completed'].includes(booking.status)&&<Conversation id={booking.id} closed={booking.status==='completed'}/>}
+                    <div className="flex flex-wrap gap-2 items-center justify-between pt-1 text-xs">
                       <span className="text-slate-500 flex items-center gap-1 font-medium">
                         <Clock size={12} className="text-amber-600" />
                         <span>Tour Date: <strong>{booking.date}</strong></span>

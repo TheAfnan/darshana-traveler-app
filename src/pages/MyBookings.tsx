@@ -1,3 +1,5 @@
+import {Conversation} from '../components/Guide/Conversation'
+import {useTranslation} from 'react-i18next'
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Loader, AlertCircle, X, Download } from 'lucide-react';
@@ -5,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { bookingApi } from '../services/api';
 
 const MyBookings = () => {
+  const {t}=useTranslation()
   const { isAuthenticated, user } = useAuth();
   const [details,setDetails]=useState('');
   const navigate = useNavigate();
@@ -18,9 +21,11 @@ const MyBookings = () => {
       return;
     }
 
+    let active=true
     const fetchBookings = async () => {
       setIsLoading(true);
       const response = await bookingApi.getMyBookings();
+      if(!active)return
       if (response.success && response.data) {
         const bookingsData = (response.data as any).data || [];
         setBookings(bookingsData);
@@ -30,8 +35,9 @@ const MyBookings = () => {
       setIsLoading(false);
     };
 
-    fetchBookings();
-  }, [isAuthenticated, navigate]);
+    fetchBookings()
+    return ()=>{active=false}
+  }, [isAuthenticated, user?.id,navigate]);
 
   const handleCancelBooking = async (bookingId: string) => {
     if (!confirm('Are you sure you want to cancel this booking?')) return;
@@ -48,7 +54,7 @@ const MyBookings = () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900">My Bookings</h1>
+          <h1 className="text-4xl font-bold text-gray-900">{t('My Bookings')}</h1>
           <p className="text-gray-600 mt-2">Welcome, {user?.name}! Here are all your travel bookings.</p>
         </div>
 
@@ -78,10 +84,10 @@ const MyBookings = () => {
         ) : (
           <div className="grid grid-cols-1 gap-6">
             {bookings.map((booking) => (
-              <div key={booking._id} className="bg-white rounded-xl shadow hover:shadow-lg transition-shadow overflow-hidden">
+              <div key={booking._id} className={'break-words '+(details&&details!==booking.bookingId?'print:hidden ':'')+'bg-white rounded-xl shadow hover:shadow-lg transition-shadow overflow-hidden'}>
                 <div className="p-6">
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
+                  <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
+                    <div className="min-w-0 break-all">
                       <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Booking ID</p>
                       <p className="text-lg font-bold text-gray-900">{booking.bookingId}</p>
                     </div>
@@ -113,7 +119,7 @@ const MyBookings = () => {
                     <div>
                       <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Date</p>
                       <p className="text-lg font-semibold text-gray-900">
-                        {new Date(booking.departureDate).toLocaleDateString()}
+                        {new Date(booking.departureDate+'T12:00:00').toLocaleDateString()}
                       </p>
                     </div>
                     <div className="text-right">
@@ -141,7 +147,8 @@ const MyBookings = () => {
                   )}
 
                   {details===booking.bookingId&&<div className="text-sm text-slate-600">{booking.label} · {booking.destination}<br/>{booking.supplierRef && 'Reference '+booking.supplierRef}{booking.paymentId?' · Payment '+booking.paymentId:' · No online payment'}{booking.bookingStatus==='requested'&&' · Awaiting operator approval'}</div>}
-                  <div className="flex gap-3 mt-6">
+                  {booking.guideId&&!booking.guideId.startsWith('guide-')&&['requested','confirmed','completed'].includes(booking.bookingStatus)&&<Conversation id={booking.bookingId} closed={booking.bookingStatus==='completed'}/>}
+                  <div className="flex flex-wrap gap-3 mt-6 print:hidden">
                     <button onClick={()=>setDetails(details===booking.bookingId?'':booking.bookingId)} className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-semibold transition-colors">
                       View Details
                     </button>

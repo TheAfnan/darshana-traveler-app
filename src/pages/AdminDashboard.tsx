@@ -33,6 +33,10 @@ import {
 export const AdminDashboard: React.FC = () => {
   const [orders,setOrders]=useState<any[]>([])
   const refreshOrders=()=>request('/admin/bookings').then(setOrders).catch(error=>setActionNotice(error.message))
+  const checkRefund=async(bookingId:string)=>{
+    try{await request('/admin/bookings/'+bookingId+'/refund-status','POST',{});await refreshOrders();setActionNotice('Refund verified.')}
+    catch(e){setActionNotice(e.message)}
+  }
   const claim=async(bookingId:string)=>{
     const code=prompt('Enter the traveler’s voucher code after arranging fulfillment with the operator.')
     if(!code||!confirm('Record this voucher as used on this booking?'))return
@@ -180,7 +184,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.specialRequests}</p>{['requested','confirmed'].includes(row.bookingStatus)&&<button className="text-amber-800 mr-4" onClick={()=>claim(row.bookingId)}>Record voucher</button>}{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
+        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.contact.email} · {row.specialRequests}</p>{row.bookingStatus==='refund_requested'&&<button className="text-amber-800" onClick={()=>checkRefund(row.bookingId)}>Check provider refund status</button>}{['requested','confirmed'].includes(row.bookingStatus)&&<button className="text-amber-800 mr-4" onClick={()=>claim(row.bookingId)}>Record voucher</button>}{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
         {/* Main Guide Approvals Console */}
         <div className="space-y-6">
 

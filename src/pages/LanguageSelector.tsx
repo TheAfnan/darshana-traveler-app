@@ -11,7 +11,7 @@ interface Language {
 
 const LanguageSelector: React.FC = () => {
   const { isAuthenticated, user, updateUser } = useAuth();
-  const { i18n } = useTranslation();
+  const { i18n,t } = useTranslation();
   const [languages, setLanguages] = useState<Language[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState(
     user?.preferredLanguage || localStorage.getItem('language') || 'en'
@@ -51,20 +51,12 @@ const LanguageSelector: React.FC = () => {
       } catch (err: any) {
         setError(err?.message || 'Failed to fetch languages');
       } finally {
-        if (user?.preferredLanguage) {
-          setSelectedLanguage(user.preferredLanguage);
-        } else {
-          const stored = localStorage.getItem('language');
-          if (stored) {
-            setSelectedLanguage(stored);
-          }
-        }
         setIsLoading(false);
       }
     };
 
     fetchLanguages();
-  }, [user?.preferredLanguage]);
+  }, [user?.id,isAuthenticated]);
 
   const handleLanguageChange = async (languageCode: string) => {
     setIsSaving(true);
@@ -100,7 +92,7 @@ const LanguageSelector: React.FC = () => {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">Language Preferences</h1>
-          <p className="text-gray-600">Choose your preferred language for the app</p>
+          <p className="text-gray-600">{t('Choose your preferred language for the app')}</p>
         </div>
 
         {error && (
@@ -146,8 +138,8 @@ const LanguageSelector: React.FC = () => {
           <h3 className="font-bold text-blue-900 mb-2">About Language Settings</h3>
           <ul className="text-blue-800 text-sm space-y-2">
             <li>• Your language preference is saved automatically</li>
-            <li>• The app interface will update to your selected language</li>
-            <li>• All notifications and emails will be sent in your preferred language</li>
+            <li>• Navigation and translated labels use your selected language</li>
+            <li>• Some travel listings are available only in English</li>
             <li>• You can change this anytime from your profile settings</li>
           </ul>
         </div>

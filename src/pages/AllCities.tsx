@@ -1,3 +1,4 @@
+import {useTranslation} from 'react-i18next'
 import React, { useState, useMemo } from 'react';
 import {DESTINATIONS} from '../data/destinations';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -199,18 +200,20 @@ const CITIES_DATA: CityItem[] = [
   }
 ];
 
+const placeholder='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420"><rect width="720" height="420" fill="#82b4ae"/><circle cx="480" cy="130" r="50" fill="#ffda95"/><path d="M0 300L250 100L460 270L640 160L720 220V420H0Z" fill="#4f877f"/><path d="M0 210L270 320L510 270L720 350V420H0Z" fill="#185a57"/></svg>')
 const additions:CityItem[]=DESTINATIONS.filter(place=>!CITIES_DATA.some(item=>item.id===place.id||item.name.toLowerCase()===place.title.toLowerCase())).map(place=>{
   const state=place.state || place.location?.state || 'India'
   const region:CityItem['region']=/Kerala|Karnataka|Tamil|Telangana|Andhra|Puducherry|Lakshadweep/i.test(state)?'South':
     /Odisha|Bengal|Bihar|Jharkhand|Manipur|Assam|Mizoram|Meghalaya|Nagaland|Sikkim|Arunachal|Tripura|Andaman/i.test(state)?'East':
     /Gujarat|Goa|Maharashtra|Rajasthan|Madhya|Chhattisgarh|Daman/i.test(state)?'West':'North'
   return {id:'gem-'+place.id,name:place.title,region,state,isPopular:false,
-    img:place.img.includes('pin.it/')?lucknowRumiImg:place.img,desc:place.description||place.tags.join(' · '),tag:place.label}
+    img:place.img&&!place.img.includes('pin.it/')?place.img:placeholder,desc:place.description||place.tags.join(' · '),tag:place.label}
 })
 const catalogue=[...CITIES_DATA,...additions]
 type FilterType = 'All' | 'Popular' | 'North' | 'South' | 'East' | 'West';
 
 const AllCities: React.FC = () => {
+  const {t}=useTranslation()
   const [params]=useSearchParams()
   const interest=params.get('interest')
   const [search, setSearch] = useState(params.get('q')||'');
@@ -267,7 +270,7 @@ const AllCities: React.FC = () => {
           <div className="relative flex-1">
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
             <input
-              placeholder="Search city, state, vibe, or keyword..."
+              placeholder={t('Search city, state, vibe, or keyword...')}
               className="w-full rounded-full border border-stone-200 bg-stone-50/50 pl-11 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:border-teal-500 focus:bg-white transition"
               type="text"
               value={search}
@@ -321,10 +324,10 @@ const AllCities: React.FC = () => {
                   <img
                     alt={city.name}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    src={city.img}
+                    loading="lazy" decoding="async" src={city.img}
                     onError={(e) => {
                       const img = e.target as HTMLImageElement;
-                      img.src = 'https://images.unsplash.com/photo-1548013146-72479768bada?w=800&auto=format&fit=crop&q=80';
+                      if(img.src!==placeholder)img.src=placeholder;
                     }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
@@ -361,7 +364,7 @@ const AllCities: React.FC = () => {
                       className="text-teal-700 hover:text-teal-900 font-semibold text-xs inline-flex items-center gap-1 transition group-hover:translate-x-0.5"
                       to={`/planner?to=${encodeURIComponent(city.name)}`}
                     >
-                      <span>Explore Itinerary</span>
+                      <span>{t('Explore Itinerary')}</span>
                       <ArrowRight size={13} />
                     </Link>
                     <span className="text-[10px] text-stone-400 font-medium bg-stone-50 px-2 py-0.5 rounded-md">

@@ -1,3 +1,4 @@
+import {useTranslation} from 'react-i18next'
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Plane, AlertCircle, Loader, Plus } from 'lucide-react';
@@ -19,6 +20,7 @@ interface Trip {
 }
 
 const MyTrips: React.FC = () => {
+  const {t}=useTranslation()
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [upcomingTrips, setUpcomingTrips] = useState<Trip[]>([]);
@@ -64,7 +66,7 @@ const MyTrips: React.FC = () => {
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">My Trips</h1>
+          <h1 className="text-4xl font-bold text-gray-900 mb-2">{t('My Trips')}</h1>
           <p className="text-gray-600">Manage your travel bookings and trip details</p>
         </div>
 

@@ -1,3 +1,4 @@
+import {useAuth} from '../context/AuthContext'
 import {reserve} from '../services/reserve';
 import {todayIndia,nextSeason} from '../services/travelDate';
 import React, { useState, useEffect } from 'react';
@@ -44,6 +45,7 @@ const CulturalPlanner: React.FC = () => {
   const [fromCity, setFromCity] = useState(searchParams.get('from') || 'Delhi');
   const [toCity, setToCity] = useState(searchParams.get('to') || 'Lucknow');
   const [travelDate, setTravelDate] = useState(searchParams.get('date') || new Date(Date.now()+86400000).toISOString().slice(0,10)); // Default May to showcase Bada Mangal!
+  const {isAuthenticated:hasAccount,loginAsGuest:beginGuest}=useAuth()
   const [isGenerating, setIsGenerating] = useState(false);
   const [plan, setPlan] = useState<CulturalPlan>(() => getCulturalTripPlan(toCity, travelDate, fromCity));
   const [tripAdvisorData, setTripAdvisorData] = useState<TripAdvisorResult>({ spots: [], isLive: false });
@@ -60,6 +62,7 @@ const CulturalPlanner: React.FC = () => {
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(null);
 
+  const stayChoice=plan.budgetStays.find(stay=>stay.name===selectedStay)||plan.budgetStays[0]
   const [refresh,setRefresh]=useState(0)
   useEffect(()=>{
     let active=true
@@ -77,7 +80,7 @@ const CulturalPlanner: React.FC = () => {
     return ()=>{active=false}
   },[searchParams,refresh])
   const handlePlanSearch=()=>{
-    if (!toCity.trim() || !fromCity.trim() || !travelDate) {alert('Enter both places and a travel date.');return}
+    if (!toCity.trim() || !fromCity.trim() || !travelDate || travelDate<todayIndia()) {alert('Enter both places and a current or future travel date.');return}
     setSearchParams({from:fromCity.trim(),to:toCity.trim(),date:travelDate})
     setRefresh(n=>n+1)
   }
@@ -93,7 +96,8 @@ const CulturalPlanner: React.FC = () => {
       const row=await reserve({product:'planner',stay:selectedStay||plan.budgetStays[0]?.name||'Heritage Homestay',
         date:travelDate,from:fromCity,destination:plan.destination,guests:guestsCount,
         contact:{name:travelerName,phone:travelerPhone,email:travelerEmail},
-        notes:'Payment preference: '+paymentMethod+'. Indicative price ₹'+((plan.budgetStays[0]?.pricePerNight||1200)*guestsCount)})
+        notes:'Payment preference: '+paymentMethod+'. Indicative price ₹'+((stayChoice?.pricePerNight||1200)*guestsCount)})
+      if(!hasAccount)beginGuest()
       setConfirmedBookingId(row.bookingId)
     } catch(error){alert(error.message)}
     finally{setIsSubmittingBooking(false)}
@@ -435,7 +439,7 @@ const CulturalPlanner: React.FC = () => {
                   <div key={i} className="pt-3 border-t border-stone-100 flex items-center justify-between">
                     <div>
                       <span className="font-semibold text-xs text-stone-900 block tracking-tight">{stay.name}</span>
-                      <span className="text-[10px] text-stone-400">{stay.type} • ★ {stay.rating}</span>
+                      <span className="text-[10px] text-stone-400">{stay.type} {stay.rating>0&&' • ★ '+stay.rating}</span>
                     </div>
                     <div className="text-right">
                       <span className="text-xs font-bold text-stone-900">₹{stay.pricePerNight}<span className="font-normal text-[10px] text-stone-400">/nt</span></span>
@@ -471,7 +475,7 @@ const CulturalPlanner: React.FC = () => {
                   {tripAdvisorData.isLive ? '🟢 TripAdvisor Verified Places' : '⭐ Curated Heritage & Dining'}
                 </span>
                 <span className="text-xs text-slate-400 font-medium">
-                  {tripAdvisorData.isLive ? '• Live via RapidAPI' : '• Handpicked Recommendations'}
+                  {tripAdvisorData.isLive ? '• Live via RapidAPI' : '• Saved suggestions. Check current reviews.'}
                 </span>
               </div>
               <span className="text-[11px] text-slate-400">Authentic Traveler Ratings & Regional Spots</span>
@@ -488,7 +492,7 @@ const CulturalPlanner: React.FC = () => {
                       </div>
                       <div className="text-right">
                         <span className="text-xs font-black text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
-                          ★ {spot.rating} / 5
+                          {spot.rating?'★ '+spot.rating+' / 5':'Unrated'}
                         </span>
                         {spot.verifiedBadge && spot.reviewCount > 0 ? (
                           <span className="text-[10px] text-slate-400 block mt-0.5">({spot.reviewCount.toLocaleString()} reviews)</span>
@@ -569,11 +573,11 @@ const CulturalPlanner: React.FC = () => {
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <ShieldCheck size={16} className="text-emerald-600" />
-              <span>Safety: <strong>{plan.safety[0].score}/10</strong> (Emergency 112)</span>
+              <span>Safety: <strong>{plan.safety[0].score?'Guide estimate '+plan.safety[0].score+'/10':'Check local advisories'}</strong> (Emergency 112)</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Leaf size={16} className="text-teal-600" />
-              <span>Eco-Transit: <strong>-{plan.sustainability.co2SavedKg} kg CO2</strong></span>
+              <span>Eco-Transit: <strong>{plan.sustainability.co2SavedKg?'Est. −'+plan.sustainability.co2SavedKg+' kg CO₂':'Compare routes'}</strong></span>
             </div>
           </div>
 
@@ -643,7 +647,7 @@ const CulturalPlanner: React.FC = () => {
                   )}
                   <div className="flex justify-between items-center pt-2 border-t border-stone-200 font-bold text-sm text-slate-900">
                     <span>Estimated Total:</span>
-                    <span className="text-emerald-700">₹{((plan.budgetStays[0]?.pricePerNight || 1200) * guestsCount).toLocaleString()}</span>
+                    <span className="text-emerald-700">₹{((stayChoice?.pricePerNight || 1200) * guestsCount).toLocaleString()}</span>
                   </div>
                 </div>
 

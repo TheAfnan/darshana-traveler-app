@@ -116,11 +116,9 @@ export const INDIAN_CITIES: CityData[] = [
 export const getCityByName = (name: string): CityData | undefined => {
   if (!name) return undefined;
   const clean = name.toLowerCase().split(',')[0].trim();
-  return INDIAN_CITIES.find(
-    city => city.name.toLowerCase() === clean || 
-            city.name.toLowerCase().includes(clean) ||
-            clean.includes(city.name.toLowerCase())
-  );
+  const aliases:Record<string,string>={bengaluru:'bangalore',bangalore:'bengaluru',bombay:'mumbai','new delhi':'delhi',delhi:'new delhi',calcutta:'kolkata',madras:'chennai',banaras:'varanasi'}
+  return INDIAN_CITIES.find(city=>city.name.toLowerCase()===clean) ||
+    INDIAN_CITIES.find(city=>city.name.toLowerCase()===aliases[clean]);
 };
 
 // Resolve coordinates for any location name with Indian geographic bounds
@@ -128,14 +126,7 @@ export const resolveCityCoordinates = (name: string): LatLng => {
   const match = getCityByName(name);
   if (match) return match.coordinates;
 
-  // Fallback hash geocoder within India bounds
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const lat = 15.0 + (Math.abs(hash) % 1300) / 100; // 15.0 to 28.0 N
-  const lng = 73.0 + (Math.abs(hash >> 3) % 1400) / 100; // 73.0 to 87.0 E
-  return { lat, lng };
+  throw Error('Select a supported city from the list for “'+name+'”.')
 };
 
 // Calculate distance between two coordinates using Haversine formula

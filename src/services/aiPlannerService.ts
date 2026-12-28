@@ -524,7 +524,7 @@ export async function getDynamicCulturalPlan(
 
   // 1. Check expanded curated knowledge database first
   for (const key of Object.keys(EXPANDED_CITY_DATABASE)) {
-    if (norm.includes(key) || key.includes(norm)) {
+    if (norm.split(',')[0].trim()===key) {
       const base = getCulturalTripPlan(destination, travelDateStr, originCity);
       const custom = EXPANDED_CITY_DATABASE[key];
       return {

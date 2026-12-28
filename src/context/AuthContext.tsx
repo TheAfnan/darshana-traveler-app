@@ -109,6 +109,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return ()=>{active=false}
   },[user?.id])
 
+  useEffect(()=>{
+    const lang=user?.preferredLanguage
+    if(lang==='en'||lang==='hi'){
+      localStorage.setItem('language',lang)
+      void import('../i18n').then(({default:i18n})=>i18n.changeLanguage(lang))
+    }
+  },[user?.preferredLanguage])
+
   const login = async (email: string, password: string) => {
     setIsLoading(true);
 
@@ -185,10 +193,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loginAsGuest = () => {
+    if(auth.currentUser?.emailVerified)return
     const guestUser: User = {
       id: 'guest_' + Date.now(),
       name: 'Darshana Traveler (Guest)',
-      email: 'traveler@darshana.com',
+      email: '',
       role: 'user',
       profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
       notificationPreferences: {

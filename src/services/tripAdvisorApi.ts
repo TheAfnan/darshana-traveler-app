@@ -1,3 +1,4 @@
+import {request} from './api'
 // src/services/tripAdvisorApi.ts
 
 export interface TripAdvisorSpot {
@@ -110,28 +111,16 @@ const FALLBACK_TRIPADVISOR_DATA: Record<string, TripAdvisorSpot[]> = {
 
 export async function fetchTripAdvisorSpots(cityName: string): Promise<TripAdvisorResult> {
   const normalized = cityName.trim().toLowerCase();
-  const apiKey = import.meta.env.VITE_RAPIDAPI_KEY;
-  const apiHost = import.meta.env.VITE_RAPIDAPI_HOST || 'tripadvisor16.p.rapidapi.com';
-
-  const locationId = CITY_LOCATION_IDS[normalized] || '297684';
-
-  if (apiKey && apiKey.length > 10) {
-    try {
-      const response = await fetch(`https://${apiHost}/api/v1/restaurant/searchRestaurants?locationId=${locationId}`, {
-        method: 'GET',
-        headers: {
-          'x-rapidapi-key': apiKey,
-          'x-rapidapi-host': apiHost
-        }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
+  const locationId=CITY_LOCATION_IDS[normalized.split(',')[0]]
+  if(locationId){
+    try{
+      const data=await request('/places/restaurants?id='+locationId)
+      if(data){
         if (data?.data?.data && Array.isArray(data.data.data) && data.data.data.length > 0) {
           const spots: TripAdvisorSpot[] = data.data.data.slice(0, 2).map((item: any) => ({
             name: item.name || 'Authentic Local Heritage Spot',
             category: 'Restaurant' as const,
-            rating: Number(item.averageRating) || 4.8,
+            rating: Number(item.averageRating) || 0,
             reviewCount: Number(item.userReviewCount) || 0,
             rankingText: item.rankingDetails || 'TripAdvisor Recommended',
             topReviewSnippet: item.establishmentTypeAndCuisineTags?.[0] ? `Famous for authentic ${item.establishmentTypeAndCuisineTags[0]}` : 'Top rated authentic local flavor.',
@@ -148,35 +137,10 @@ export async function fetchTripAdvisorSpots(cityName: string): Promise<TripAdvis
 
   // Curated authentic known-city data (marked as fallback, isLive: false)
   for (const key of Object.keys(FALLBACK_TRIPADVISOR_DATA)) {
-    if (normalized.includes(key) || key.includes(normalized)) {
-      return { spots: FALLBACK_TRIPADVISOR_DATA[key], isLive: false };
+    if (normalized.split(',')[0]===key) {
+      return { spots: FALLBACK_TRIPADVISOR_DATA[key].map(spot=>({...spot,verifiedBadge:false})), isLive: false };
     }
   }
 
-  // Generic fallback for unlisted cities - verifiedBadge is FALSE, reviewCount is 0, no fabricated awards
-  return {
-    spots: [
-      {
-        name: `${cityName} Heritage Kitchen`,
-        category: 'Restaurant',
-        rating: 4.5,
-        reviewCount: 0,
-        rankingText: `Recommended Regional Food in ${cityName}`,
-        topReviewSnippet: `“Traditional regional recipes and local specialties in ${cityName}.”`,
-        priceLevel: '₹₹',
-        verifiedBadge: false
-      },
-      {
-        name: `${cityName} Heritage Homestay`,
-        category: 'Heritage Hotel',
-        rating: 4.5,
-        reviewCount: 0,
-        rankingText: `Local Stay Recommendation in ${cityName}`,
-        topReviewSnippet: `“Centrally located boutique stay with home-cooked regional cuisine.”`,
-        priceLevel: '₹₹',
-        verifiedBadge: false
-      }
-    ],
-    isLive: false
-  };
+  return {spots:[],isLive:false}
 }

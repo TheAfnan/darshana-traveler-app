@@ -23,21 +23,21 @@ export interface CulturalPlan {
   }[];
   hiddenGems: {
     title: string;
-    category: 'Artisans & Crafts' | 'Secret Trails' | 'Ancient Architecture' | 'Village Life';
+    category: 'Heritage' | 'Artisans & Crafts' | 'Secret Trails' | 'Ancient Architecture' | 'Village Life';
     location: string;
     description: string;
     bestTimeToVisit: string;
   }[];
   seasonalFoods: {
     name: string;
-    type: 'Must-Try Specialty' | 'Winter Delicacy' | 'Street Food Legend' | 'Royal Heritage Dish' | 'Summer Refresher';
+    type: 'Local dining' | 'Must-Try Specialty' | 'Winter Delicacy' | 'Street Food Legend' | 'Royal Heritage Dish' | 'Summer Refresher';
     famousSpot: string;
     priceRange: string;
     description: string;
   }[];
   budgetStays: {
     name: string;
-    type: 'Heritage Haveli' | 'Eco-Homestay' | 'Backwater Lodge' | 'Riverside Villa';
+    type: 'Indicative budget' | 'Heritage Haveli' | 'Eco-Homestay' | 'Backwater Lodge' | 'Riverside Villa';
     pricePerNight: number;
     rating: number;
     ecoScore: string;
@@ -45,7 +45,7 @@ export interface CulturalPlan {
   }[];
   safety: {
     score: number; // out of 10
-    crowdLevel: 'Low (Peaceful)' | 'Moderate (Pleasant)' | 'High (Festive Rush)';
+    crowdLevel: 'Unknown' | 'Low (Peaceful)' | 'Moderate (Pleasant)' | 'High (Festive Rush)';
     emergencyContacts: { service: string; number: string }[];
     insiderSafetyTips: string[];
   }[];
@@ -860,91 +860,26 @@ export function getCulturalTripPlan(destination: string, travelDateStr?: string,
   // -------------------------------------------------------------
   // DEFAULT / ANY OTHER CITY IN INDIA
   // -------------------------------------------------------------
-  const cityName = destination.trim() || 'India Heritage Hub';
+  const cityName = destination.trim() || 'India'
   return {
-    destination: cityName,
-    origin: originCity || 'Delhi',
-    state: 'India',
-    tagline: `Authentic Cultural Heritage, Sacred Traditions & Local Treasures in ${cityName}`,
-    bestMonths: 'October to March (Pleasant weather across most Indian regions)',
-    bgImage: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=1200&auto=format&fit=crop&q=80',
-    currentMonthHighlight: {
-      title: `${cityName} Seasonal Cultural Festivities & Artisan Trails`,
-      badge: 'Month-Matched Highlight',
-      description: `Experience authentic local traditions, regional folk music, and master artisan workshops happening in ${cityName} during this season.`,
-      whereToExperience: `Old City Quarter & Heritage Bazaars of ${cityName}`,
-      whySpecial: `Preserves the living cultural identity, indigenous crafts, and folklore of ${cityName}.`
+    destination:cityName,origin:originCity||'Delhi',state:'India',
+    tagline:'Ideas for exploring '+cityName+' with local residents',
+    bestMonths:'Check local forecasts and accessibility before planning',
+    bgImage:'https://images.unsplash.com/photo-1506461883276-594a12b11cf3?w=1200&auto=format&fit=crop&q=80',
+    currentMonthHighlight:{
+      title:'Plan a community-led visit',badge:'Planning suggestions',
+      description:'Ask a local guide about workshops and public celebrations during your visit. Check dates, access and prices directly.',
+      whereToExperience:cityName,whySpecial:'Direct purchases and guided walks can support local families.'
     },
-    festivals: [
-      {
-        name: `${cityName} Heritage Cultural Utsav`,
-        dates: travelDateStr || 'Current Season',
-        description: `Traditional folk performances, regional craft exhibitions, and community celebrations unique to ${cityName}.`,
-        insiderTip: 'Visit the local municipal heritage complex in early evenings for open-air folk recitals.',
-        significance: `Celebrates the history and community traditions of ${cityName}.`
-      }
+    festivals:[{name:'Local celebrations',dates:'Dates to confirm',description:'Check the state tourism calendar before arranging transport.',
+      insiderTip:'Look for visitor rules and public access times.',significance:'Ask hosts about local customs and photography.'}],
+    hiddenGems:[
+      {title:'Meet independent makers',category:'Artisans & Crafts',location:cityName,description:'Ask a guide to arrange a workshop visit with the maker’s permission.',bestTimeToVisit:'By appointment'},
+      {title:'Explore with a local historian',category:'Heritage',location:cityName,description:'Request a walk through a lesser-known neighborhood on public paths.',bestTimeToVisit:'In daylight'}
     ],
-    hiddenGems: [
-      {
-        title: `${cityName} Old Town Artisan Quarter`,
-        category: 'Artisans & Crafts',
-        location: `Old Bazaar Area, ${cityName}`,
-        description: 'Local craftsmen producing handmade brassware, pottery, and regional handloom textiles.',
-        bestTimeToVisit: '10:00 AM – 2:00 PM'
-      },
-      {
-        title: 'Historic Fort & Panoramic Hilltop Trail',
-        category: 'Ancient Architecture',
-        location: `Heritage Ridge, ${cityName}`,
-        description: 'Ancient stonework viewpoints offering magnificent 360-degree sunset panoramas.',
-        bestTimeToVisit: '4:30 PM – 6:00 PM'
-      }
-    ],
-    seasonalFoods: [
-      {
-        name: `Authentic ${cityName} Royal Thali`,
-        type: 'Royal Heritage Dish',
-        famousSpot: 'Old Town Heritage Dining Hall',
-        priceRange: '₹180 – ₹320',
-        description: 'Slow-cooked regional seasonal curries served with freshly baked bread and pure desi ghee.'
-      },
-      {
-        name: 'Famous Regional Street Chaat & Sweet Lassi',
-        type: 'Street Food Legend',
-        famousSpot: 'Clock Tower Main Square',
-        priceRange: '₹40 – ₹70',
-        description: 'Spiced crispy savories served with chilled thick clay-pot lassi.'
-      }
-    ],
-    budgetStays: [
-      {
-        name: `${cityName} Heritage Garden Homestay`,
-        type: 'Eco-Homestay',
-        pricePerNight: 1250,
-        rating: 4.8,
-        ecoScore: 'A+ (Solar Powered)',
-        amenities: ['Traditional Home Breakfast', 'Free Walking Guide', 'Clean RO Water', 'WiFi']
-      }
-    ],
-    safety: [
-      {
-        score: 9.3,
-        crowdLevel: 'Moderate (Pleasant)',
-        emergencyContacts: [
-          { service: 'National Emergency', number: '112' },
-          { service: 'Tourist Police Helpline', number: '1364' }
-        ],
-        insiderSafetyTips: [
-          'Verify taxi rates or use meter/app-based electric e-rickshaws for intra-city trips.'
-        ]
-      }
-    ],
-    sustainability: {
-      co2SavedKg: 4.5,
-      ecoRewardPoints: 85,
-      greenRoute: 'Electric Train Transit + Guided Neighborhood Walking Circuit',
-      recommendedTransit: 'Electric Rail + Local E-Rickshaws',
-      localInitiative: 'Support for local village artisans under the Digital India Tourism Mission.'
-    }
-  };
+    seasonalFoods:[{name:'A regional meal',type:'Local dining',famousSpot:'Ask your host for nearby options',priceRange:'Check menu',description:'Ask about seasonal ingredients and any allergens.'}],
+    budgetStays:[{name:'Request a homestay in '+cityName,type:'Indicative budget',pricePerNight:1250,rating:0,ecoScore:'To confirm',amenities:['Ask the host about meals and accessibility']}],
+    safety:[{score:0,crowdLevel:'Unknown',emergencyContacts:[{service:'National Emergency',number:'112'}],insiderSafetyTips:['Check local advisories and agree on fares in advance.']}],
+    sustainability:{co2SavedKg:0,ecoRewardPoints:0,greenRoute:'Compare available transit modes',recommendedTransit:'Local public transport where available',localInitiative:'Ask about community-led tours.'}
+  }
 }

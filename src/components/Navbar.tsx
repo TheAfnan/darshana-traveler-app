@@ -1,3 +1,4 @@
+import {useTranslation} from 'react-i18next'
 import { 
   Home, 
   Sparkles, 
@@ -21,6 +22,7 @@ const Navbar: React.FC = () => {
   const { isOpen: sidebarIsOpen, openSidebar, closeSidebar } = useRightSidebar();
   const location = useLocation();
 
+  const {t}=useTranslation()
   const navLinks = [
     { name: "Home", path: "/", icon: Home },
     { name: "AI Planner", path: "/planner", icon: Sparkles },
@@ -73,14 +75,14 @@ const Navbar: React.FC = () => {
               const active = isActive(link.path);
               return (
                 <Link
-                  key={link.name}
+                  key={t(link.name)}
                   to={link.path}
                   className={`group relative px-2.5 py-1.5 rounded-full text-[12px] xl:text-[13px] flex items-center gap-1.5 font-medium transition-all duration-200 whitespace-nowrap shrink-0
                     ${active ? "text-white bg-gradient-to-r from-orange-500 to-orange-600 shadow-xs font-semibold" : "text-slate-700 hover:bg-orange-50/80 hover:text-orange-700"}
                   `}
                 >
                   {Icon && <Icon size={14} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />}
-                  <span className="whitespace-nowrap">{link.name}</span>
+                  <span className="whitespace-nowrap">{t(link.name)}</span>
                 </Link>
               );
             })}
@@ -128,7 +130,7 @@ const Navbar: React.FC = () => {
               const Icon = link.icon;
               return (
                 <Link
-                  key={link.name}
+                  key={t(link.name)}
                   to={link.path}
                   onClick={() => setIsOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-lg text-base font-semibold transition-all duration-300 transform ${
@@ -138,7 +140,7 @@ const Navbar: React.FC = () => {
                   }`}
                 >
                   {Icon && <Icon size={20} />}
-                  {link.name}
+                  {t(link.name)}
                 </Link>
               );
             })}

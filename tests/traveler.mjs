@@ -6,7 +6,7 @@ const server=await preview({preview:{host:'127.0.0.1',port:5173,strictPort:true,
 const host='http://127.0.0.1:5173'
 let browser
 try{
- browser=await chromium.launch({headless:true})
+ browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||undefined})
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
  const errors=[]
  page.on('pageerror',err=>errors.push(err.message))
@@ -17,7 +17,7 @@ try{
    if(url.origin===host)return route.continue()
    if(!url.hostname.endsWith('onrender.com'))return route.abort()
    let json={}
-   if(url.pathname==='/api/eco')json={points:0,lifetimePoints:0,streak:0,activities:[],redeemedRewards:[]}
+   if(url.pathname==='/api/eco/sync')json={points:0,lifetimePoints:0,streak:0,activities:[],redeemedRewards:[]}
    if(url.pathname==='/api/eco/leaderboard')json={top:[]}
    if(url.pathname==='/api/bookings/options')json={online:[]}
    if(['/api/guides','/api/reviews/all'].includes(url.pathname))json=[]

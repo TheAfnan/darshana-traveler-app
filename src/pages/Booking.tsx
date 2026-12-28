@@ -126,8 +126,8 @@ const PACKAGES: PackageOption[] = [
     ecoPoints: 30,
     badge: 'Best Value',
     badgeType: 'value',
-    description: 'Lock in your travel dates immediately and finalize itinerary details later.',
-    perks: ['48-hour confirmed slot lock', 'Free date reschedule once', 'Digital travel guide included']
+    description: 'Request a date hold and finalize itinerary details with the operator.',
+    perks: ['48-hour hold after confirmation', 'Free date reschedule once', 'Digital travel guide included']
   },
   {
     id: 'guided-day',
@@ -165,7 +165,7 @@ const DESTINATIONS = [
 ];
 
 export const Booking: React.FC = () => {
-  const { user } = useAuth();
+  const { user,loginAsGuest } = useAuth();
   const { earnPoints } = useEcoRewards();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -175,7 +175,8 @@ export const Booking: React.FC = () => {
   const packages: PackageOption[]=offer?[offer,...PACKAGES]:PACKAGES
   const [selectedPkgId, setSelectedPkgId] = useState<string>(offer?.id||'guided-day');
   const [online,setOnline]=useState<string[]>([])
-  useEffect(()=>{request('/bookings/options').then(data=>setOnline(data.online)).catch(()=>setOnline([]))},[])
+  const [serverKey,setServerKey]=useState('')
+  useEffect(()=>{request('/bookings/options').then(data=>{setServerKey(data.key);setOnline(data.online)}).catch(()=>setOnline([]))},[])
   const canPay=online.includes(selectedPkgId);
   
   // Traveler details form
@@ -250,7 +251,7 @@ export const Booking: React.FC = () => {
 
   // Price Calculations
   const activePackage = packages.find(p => p.id === selectedPkgId) || PACKAGES[1];
-  const basePrice = activePackage.pricePerPerson * (offer && selectedPkgId===offer.id && searchParams.get('category')==='stay'?Math.ceil(guestCount/2):guestCount);
+  const basePrice = activePackage.pricePerPerson * (offer && selectedPkgId===offer.id && ['taj-palace','jaipur-haveli','goa-villa'].includes(offer.id)?Math.ceil(guestCount/2):guestCount);
   const guideAddonPrice = addDedicatedGuide ? 800 : 0;
   const subtotal = basePrice + guideAddonPrice;
   const taxesGst = Math.round(subtotal * 0.05); // 5% GST
@@ -279,6 +280,7 @@ export const Booking: React.FC = () => {
         contact:{name:fullName,email,phone:countryCode+phone},pay:canPay,addons:{guide:addDedicatedGuide},
         notes:[specialRequests,addDedicatedGuide?'Dedicated guide in '+guideLanguage:''].filter(Boolean).join(' · ')
       })
+      if(!user)loginAsGuest()
       setBookingSuccessData({...row,contactName:row.contact.name,contactEmail:row.contact.email,bookingCode:row.bookingId,roomType:row.label,checkIn:row.date,totalAmount:row.totalPrice,transactionId:row.paymentId})
       window.scrollTo({top:0,behavior:'smooth'})
     } catch(error){setPaymentError(error.message);window.scrollTo(0,0)}
@@ -287,6 +289,10 @@ export const Booking: React.FC = () => {
 
   const handleSaveRzpKey = (e: React.FormEvent) => {
     e.preventDefault();
+    if(rzpKeyInput.trim()&&rzpKeyInput.trim()!==serverKey){
+      alert('This key does not match the configured payment account. Clear it to use the server setting.')
+      return
+    }
     setCustomRazorpayKey(rzpKeyInput);
     setRzpKeySaved(true);
     setTimeout(() => {
@@ -295,7 +301,7 @@ export const Booking: React.FC = () => {
     }, 1200);
   };
 
-  const currentRzpKey = getRazorpayKey();
+  const currentRzpKey = serverKey;
 
   // SUCCESS SCREEN
   if (bookingSuccessData) {
@@ -312,11 +318,11 @@ export const Booking: React.FC = () => {
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">{bookingSuccessData.transactionId?'Payment verified':'Awaiting operator confirmation'}</span>
               <h1 className="text-2xl sm:text-4xl font-serif font-extrabold text-slate-900">{bookingSuccessData.transactionId?'Booking confirmed':'Request received'}</h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                Thank you, <strong>{bookingSuccessData.contactName}</strong>. Check My Trips for the status of this booking.
+                Thank you, <strong>{bookingSuccessData.contactName}</strong>. Check <Link to="/my-bookings" className="underline">My Bookings</Link> for updates. {user?.id?.startsWith('guest_')&&'Guest access is tied to this browser until you sign out.'}
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-stone-50 border border-stone-200 rounded-2xl">
+            <div className="inline-flex max-w-full flex-wrap break-all items-center gap-3 px-5 py-2.5 bg-stone-50 border border-stone-200 rounded-2xl">
               <span className="text-xs text-slate-500 font-semibold">Booking ID:</span>
               <span className="font-mono font-bold text-base text-slate-900">{bookingSuccessData.bookingCode}</span>
             </div>
@@ -419,7 +425,7 @@ export const Booking: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter your Razorpay Key ID (starting with <code>rzp_test_...</code> or <code>rzp_live_...</code>) for live UPI QR, Debit/Credit Card, and NetBanking payments.
+              Check the merchant’s public Razorpay key ID, or clear a saved ID. Only approved offers with a configured merchant account can take payments. Never enter a secret here.
             </p>
 
             <form onSubmit={handleSaveRzpKey} className="space-y-3">
@@ -460,7 +466,7 @@ export const Booking: React.FC = () => {
                   }}
                   className="px-3.5 py-2 border border-stone-200 text-xs font-semibold text-slate-600 rounded-xl hover:bg-stone-50"
                 >
-                  Reset Demo Mode
+                  Clear saved key
                 </button>
                 <button
                   type="submit"
@@ -493,7 +499,7 @@ export const Booking: React.FC = () => {
                 Book Your India Journey
               </h1>
               <p className="text-xs sm:text-sm text-slate-600">
-                Curated cultural experiences with verified local guides & instant confirmation.
+                Curated cultural experiences with booking status in My Trips.
               </p>
             </div>
 
@@ -912,7 +918,7 @@ export const Booking: React.FC = () => {
               <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between text-xs text-emerald-900 font-bold">
                 <span className="flex items-center gap-1.5">
                   <Leaf size={14} className="text-emerald-600" />
-                  <span>Eco-Points You'll Earn:</span>
+                  <span>Points after completing this trip:</span>
                 </span>
                 <span className="text-emerald-700 font-mono font-extrabold">+{activePackage.ecoPoints * guestCount} pts</span>
               </div>
@@ -945,7 +951,7 @@ export const Booking: React.FC = () => {
                     <span>{canPay?'Secure Razorpay checkout':'No charge until confirmed'}</span>
                   </div>
                   <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                    {currentRzpKey ? 'LIVE/TEST KEY' : 'DEMO MODE'}
+                    {canPay ? (serverKey.startsWith('rzp_test_')?'TEST MODE':'ONLINE') : 'ON REQUEST'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-stone-200/60">

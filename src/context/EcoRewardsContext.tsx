@@ -85,7 +85,7 @@ export const EcoRewardsProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const load=()=>{
       if(loading||busy.current)return
       const id=++epoch.current
-      request('/eco').then(data=>{if(id===epoch.current){setWallet(data);setNotice('')}})
+      request('/eco/sync','POST',{}).then(data=>{if(id===epoch.current){setWallet(data);setNotice('')}})
         .catch(e=>{if(id===epoch.current)setNotice(e.message)})
     }
     load()

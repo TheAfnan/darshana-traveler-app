@@ -1,3 +1,4 @@
+import {useAuth} from '../../context/AuthContext'
 import { reserve } from '../../services/reserve';
 import { todayIndia } from '../../services/travelDate';
 import { Link as TripLink, useSearchParams } from 'react-router-dom';
@@ -820,6 +821,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   activeCategory: propActiveCategory,
   onSelectCategory: propOnSelectCategory
 }) => {
+  const {isAuthenticated:hasAccount,loginAsGuest:beginGuest}=useAuth()
   const [internalCategory, setInternalCategory] = useState<TourCategory>('all');
   
   // Use prop if passed, otherwise use internal state
@@ -896,6 +898,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
       const row=await reserve({product:bookingPackage.id,guests:travelersCount,date:travelDate,
         expectedTotal:calculateTotal(),addons:selectedAddons,notes:Object.keys(selectedAddons).filter(k=>selectedAddons[k]).join(', '),
         contact:{name:customerName,email:customerEmail,phone:customerPhone}})
+      if(!hasAccount)beginGuest()
       setConfirmedBookingId(row.bookingId)
       setBookingConfirmed(true)
     } catch(error) {setBookingError(error.message)}

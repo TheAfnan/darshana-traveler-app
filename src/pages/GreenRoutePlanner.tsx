@@ -36,17 +36,19 @@ const GreenRoutePlannerPage: React.FC = () => {
     setOriginLabel(label);
   }, []);
 
+  const [savedRoutes,setSavedRoutes]=useState<RouteResult[]>(()=>{
+    try{const saved=JSON.parse(localStorage.getItem('savedGreenRoutes')||'[]')
+      return Array.isArray(saved)?saved.filter(r=>r?.originCoords&&r.destinationCoords&&Array.isArray(r.coordinates)):[]}
+    catch{return []}
+  })
   const handleSaveRoute = useCallback(() => {
     // Save route to local storage or API
     if (routeResult) {
-      const savedRoutes = JSON.parse(localStorage.getItem('savedGreenRoutes') || '[]');
-      savedRoutes.push({
-        ...routeResult,
-        savedAt: new Date().toISOString(),
-      });
-      localStorage.setItem('savedGreenRoutes', JSON.stringify(savedRoutes));
+      const saved=[{...routeResult,savedAt:new Date().toISOString()},...savedRoutes.filter(r=>r.mode!==routeResult.mode||r.originLabel!==routeResult.originLabel||r.destinationLabel!==routeResult.destinationLabel)].slice(0,30)
+      try{localStorage.setItem('savedGreenRoutes', JSON.stringify(saved));setSavedRoutes(saved)}
+      catch{alert('Storage is unavailable. Enable browser storage to save this route.')}
     }
-  }, [routeResult]);
+  }, [routeResult,savedRoutes]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30">
@@ -76,11 +78,11 @@ const GreenRoutePlannerPage: React.FC = () => {
             <div className="hidden md:flex items-center gap-6">
               <div className="flex items-center gap-2 text-sm">
                 <TreePine className="w-4 h-4 text-emerald-500" />
-                <span className="text-slate-600">2.5T CO₂ saved by community</span>
+                <span className="text-slate-600">Estimated CO₂ per traveler</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <Wind className="w-4 h-4 text-blue-500" />
-                <span className="text-slate-600">10K+ green routes planned</span>
+                <span className="text-slate-600">{savedRoutes.length} routes saved on this device</span>
               </div>
             </div>
           </div>
@@ -132,6 +134,13 @@ const GreenRoutePlannerPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           {/* Left Panel - Form & Results */}
           <div className="lg:col-span-5 space-y-6">
+            {savedRoutes.length>0&&<details className="rounded-xl bg-white p-4 shadow-sm text-sm">
+              <summary>Saved on this device ({savedRoutes.length})</summary>
+              {savedRoutes.map((r,index)=><div className="flex justify-between gap-2 py-2" key={index}>
+                <button onClick={()=>{setRouteResult(r);handleOriginChange(r.originCoords,r.originLabel)}}>{r.originLabel} → {r.destinationLabel} · {r.mode}</button>
+                <button onClick={()=>{const next=savedRoutes.filter((_,i)=>i!==index);localStorage.setItem('savedGreenRoutes',JSON.stringify(next));setSavedRoutes(next)}}>Remove</button>
+              </div>)}
+            </details>}
             <RouteFormPanel
               userLocation={userLocation}
               locationLoading={locationLoading}
