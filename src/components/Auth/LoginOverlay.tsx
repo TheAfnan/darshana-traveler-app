@@ -17,7 +17,7 @@ const LoginOverlay: React.FC = () => {
 
     // If user is on login/register or guide flows → don't show modal
     if (
-      location.pathname.toLowerCase() === '/login' ||
+      location.pathname.startsWith('/reset-password') || location.pathname === '/forgot-password' || location.pathname.toLowerCase() === '/login' ||
       location.pathname.toLowerCase() === '/register' ||
       location.pathname.toLowerCase().includes('guide')
     ) {

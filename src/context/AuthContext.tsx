@@ -10,7 +10,7 @@ import {
   type User as FirebaseUser
 } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
-import { authApi } from '../services/api';
+import { apiClient, guestKey, userApi } from '../services/api';
 
 export interface User {
   id: string;
@@ -90,7 +90,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           localStorage.setItem('user',JSON.stringify(data));
         } else {
           const guest = localStorage.getItem('token');
-          if (!fb && guest?.startsWith('demo_token_')) {
+          if (!fb && guest?.startsWith('guest_')) {
             setToken(guest);
             setUser({...JSON.parse(localStorage.getItem('user')||'{}'),role:'user'});
           } else {setToken(null);setUser(null)}
@@ -99,6 +99,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
     return () => {generation++;unsubscribe()};
   }, []);
+
+  useEffect(()=>{
+    let active=true
+    if(user?.id) userApi.getProfile().then(res=>{
+      if(!active || !res.success || !res.data) return
+      setUser(current=>current?.id===user.id?{...current,...res.data,id:current.id,role:current.role}:current)
+    })
+    return ()=>{active=false}
+  },[user?.id])
 
   const login = async (email: string, password: string) => {
     setIsLoading(true);
@@ -188,7 +197,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         smsNotifications: false
       }
     };
-    const guestToken = 'demo_token_' + Date.now();
+    const guestToken = guestKey();
     setToken(guestToken);
     setUser(guestUser);
     localStorage.setItem('token', guestToken);
@@ -241,14 +250,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const deleteAccount = async () => {
-    try {
-      if (auth.currentUser) {
-        await auth.currentUser.delete();
-      }
-    } catch (e) {
-      console.warn('Firebase user delete skipped:', e);
-    }
-    logout();
+    if (auth.currentUser && Date.now() - Date.parse(auth.currentUser.metadata.lastSignInTime||'') > 240000)
+      throw new Error('Sign in again before deleting your account.');
+    const deleted=await apiClient.delete('/user/account');
+    if(!deleted.success)throw Error(deleted.error);
+    if (auth.currentUser) await auth.currentUser.delete();
+    await logout();
   };
 
   const logout = async () => {
@@ -262,6 +269,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('authToken');
+    localStorage.removeItem('darshana_guest_session');
   };
 
   return (

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { authApi } from '../services/api';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '../firebase';
 import { Mail, ArrowLeft, Loader2 } from 'lucide-react';
 
 const ForgotPassword = () => {
@@ -16,11 +17,9 @@ const ForgotPassword = () => {
     setMessage(null);
 
     try {
-      const response = await authApi.forgotPassword(email);
-      if (response.success) {
+      await sendPasswordResetEmail(auth, email.trim());
+      {
         setMessage('Password reset link sent to your email.');
-      } else {
-        setError(response.message || 'Failed to send reset link.');
       }
     } catch (err: any) {
       setError(err.message || 'An error occurred.');

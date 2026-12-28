@@ -137,12 +137,7 @@ const Login: React.FC<LoginProps> = ({ onClose, isModal = false }) => {
     } catch (err: any) {
       console.warn("Google Sign-In caught error:", err);
       if (err?.code === 'auth/unauthorized-domain' || err?.message?.includes('unauthorized-domain')) {
-        setError("Domain not whitelisted in Firebase Console yet. Logging in with Demo Traveler Access...");
-        setTimeout(() => {
-          loginAsGuest();
-          if (onClose) onClose();
-          else navigate("/travelhub");
-        }, 1200);
+        setError("Google sign-in is unavailable for this domain. You can still choose guest access.");
       } else {
         setError(err?.message || "Google sign-in failed");
       }
@@ -291,6 +286,7 @@ const Login: React.FC<LoginProps> = ({ onClose, isModal = false }) => {
                         <label className="text-xs font-medium text-stone-700">
                           Password
                         </label>
+                        <button type="button" className="text-[11px] text-amber-700 hover:underline" onClick={()=>{onClose?.();navigate('/forgot-password')}}>Forgot password?</button>
                         <button
                           type="button"
                           onClick={() => setLoginStep(1)}

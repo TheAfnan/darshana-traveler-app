@@ -30,6 +30,9 @@ const Profile = () => {
     }
   }, [isAuthenticated, navigate]);
 
+  useEffect(()=>{
+    if(user && !isEditing) setFormData(prev=>({...prev,...Object.fromEntries(Object.keys(prev).filter(k=>typeof user[k]==='string').map(k=>[k,user[k]])),travelInterests:user.travelInterests?.join(', ')||''}))
+  },[user,isEditing])
   if (!isAuthenticated || !user) {
     return null;
   }
@@ -63,10 +66,10 @@ const Profile = () => {
       const response = await userApi.updateProfile(updateData);
       if (response.success) {
         setSuccess('Profile updated successfully!');
-        updateUser(updateData);
+        updateUser(response.data || updateData);
         setIsEditing(false);
         setTimeout(() => setSuccess(''), 3000);
-      }
+      } else setError(response.error || 'Could not save profile.');
     } catch (err: any) {
       setError(err.message || 'Failed to update profile');
     } finally {
@@ -215,7 +218,7 @@ const Profile = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
                   <input
                     type="email"
-                    name="email"
+                    name="email" readOnly={!!user.email && !user.id.startsWith('guest_')}
                     value={formData.email}
                     onChange={handleInputChange}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"

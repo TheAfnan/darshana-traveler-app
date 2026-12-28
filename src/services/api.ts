@@ -1,141 +1,44 @@
-import { getBackendUrl } from '../config/api';
+import {auth} from '../firebase'
+import {getBackendUrl} from '../config/api'
 
-const resolveBackendOrigin = (): string => {
-  const envUrl = import.meta.env.VITE_BACKEND_URL?.trim();
-  const candidate = envUrl || getBackendUrl() || 'http://localhost:3001';
-  return candidate.replace(/\/+$/, '');
-};
-
-const API_BASE_URL = `${resolveBackendOrigin()}/api`;
-
-interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  message?: string;
-  error?: string;
+export const API_BASE_URL = getBackendUrl().replace(/\/+$/, '') + '/api'
+export function guestKey() {
+  const key='darshana_guest_session'
+  const saved=localStorage.getItem(key)
+  if (saved?.startsWith('guest_')) return saved
+  const token='guest_'+crypto.randomUUID()
+  localStorage.setItem(key,token)
+  return token
 }
 
-class ApiClient {
-  private baseURL: string;
-  private token: string | null;
-
-  constructor(baseURL: string) {
-    this.baseURL = baseURL;
-    this.token = localStorage.getItem('token');
-  }
-
-  private getHeaders() {
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json',
-    };
-
-    if (this.token) {
-      headers['Authorization'] = `Bearer ${this.token}`;
-    }
-
-    return headers;
-  }
-
-  async get<T>(endpoint: string, params?: Record<string, any>): Promise<ApiResponse<T>> {
-    try {
-      const url = new URL(`${this.baseURL}${endpoint}`);
-      if (params) {
-        Object.entries(params).forEach(([key, value]) => {
-          if (value !== null && value !== undefined) {
-            url.searchParams.append(key, String(value));
-          }
-        });
-      }
-
-      const response = await fetch(url.toString(), {
-        method: 'GET',
-        headers: this.getHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      return { success: true, data };
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
-  }
-
-  async post<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
-    try {
-      const response = await fetch(`${this.baseURL}${endpoint}`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      return { success: true, data };
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
-  }
-
-  async put<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
-    try {
-      const response = await fetch(`${this.baseURL}${endpoint}`, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      return { success: true, data };
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
-  }
-
-  async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
-    try {
-      const response = await fetch(`${this.baseURL}${endpoint}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || `HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      return { success: true, data };
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
-  }
-
-  setToken(token: string) {
-    this.token = token;
-    localStorage.setItem('token', token);
-  }
-
-  clearToken() {
-    this.token = null;
-    localStorage.removeItem('token');
-  }
+export async function request<T=any>(path:string, method='GET', body?:unknown, timeout=35000):Promise<T> {
+  await auth.authStateReady()
+  const user=auth.currentUser
+  const token=user?.emailVerified?await user.getIdToken():guestKey()
+  const response=await fetch(API_BASE_URL+path,{
+    method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(timeout),
+  })
+  const data=await response.json().catch(()=>null)
+  if(!response.ok || data===null)throw new Error(data?.message || 'Service unavailable (HTTP '+response.status+')')
+  return data
 }
-
-export const apiClient = new ApiClient(API_BASE_URL);
-
-// Auth APIs
+interface ApiResponse<T>{success:boolean;data?:T;error?:string;message?:string}
+async function result<T>(path:string,method='GET',body?:unknown):Promise<ApiResponse<T>>{
+  try{return {success:true,data:await request<T>(path,method,body)}}
+  catch(error){return {success:false,error:error.message,message:error.message}}
+}
+export const apiClient={
+  get<T=any>(path:string,params?:Record<string,any>){
+    const query=new URLSearchParams()
+    Object.entries(params||{}).forEach(([k,v])=>{if(v!=null)query.set(k,String(v))})
+    return result<T>(path+(query.size?'?'+query:''))},
+  post:<T=any>(path:string,body?:unknown)=>result<T>(path,'POST',body),
+  put:<T=any>(path:string,body?:unknown)=>result<T>(path,'PUT',body),
+  delete:<T=any>(path:string)=>result<T>(path,'DELETE'),
+  setToken:(v:string)=>localStorage.setItem('token',v),
+  clearToken:()=>localStorage.removeItem('token')
+}
 export const authApi = {
   register: (data: any) => apiClient.post('/auth/register', data),
   login: (email: string, password: string) =>

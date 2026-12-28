@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { authApi } from '../services/api';
+import { confirmPasswordReset } from 'firebase/auth';
+import { auth } from '../firebase';
 import { Lock, Loader2, CheckCircle } from 'lucide-react';
 
 const ResetPassword = () => {
@@ -24,12 +25,10 @@ const ResetPassword = () => {
     setMessage(null);
 
     try {
-      const response = await authApi.resetPassword(token || '', password);
-      if (response.success) {
+      await confirmPasswordReset(auth, token || '',password);
+      {
         setMessage('Password reset successful! Redirecting to login...');
         setTimeout(() => navigate('/login'), 3000);
-      } else {
-        setError(response.message || 'Failed to reset password.');
       }
     } catch (err: any) {
       setError(err.message || 'An error occurred.');
