@@ -76,73 +76,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
-  // Sync auth state on mount using Firebase listener + localStorage fallback
   useEffect(() => {
-    // 1. Initial check from localStorage for fast render
-    const storedToken = localStorage.getItem('token') || localStorage.getItem('authToken');
-    const storedUser = localStorage.getItem('user');
-    if (storedToken && storedUser) {
+    let generation = 0;
+    const unsubscribe = onAuthStateChanged(auth, async fb => {
+      const current = ++generation;
       try {
-        setToken(storedToken);
-        setUser(JSON.parse(storedUser));
-      } catch (e) {
-        console.error('Failed to parse stored user:', e);
-      }
-    }
-
-    // 2. Firebase onAuthStateChanged listener
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (fbUser) {
-        try {
-          const idToken = await fbUser.getIdToken();
-          const mappedUser = mapFirebaseUser(fbUser);
-          
-          setToken(idToken);
-          setUser((prev) => ({ ...mappedUser, ...prev }));
-          localStorage.setItem('token', idToken);
-          localStorage.setItem('user', JSON.stringify(mappedUser));
-        } catch (err) {
-          console.error('Error fetching Firebase token:', err);
+        if (fb?.emailVerified) {
+          const result = await fb.getIdTokenResult();
+          if (current !== generation || auth.currentUser !== fb) return;
+          const data = mapFirebaseUser(fb, result.claims.admin === true ? 'admin' : 'user');
+          setToken(result.token);setUser(data);
+          localStorage.setItem('token',result.token);
+          localStorage.setItem('user',JSON.stringify(data));
+        } else {
+          const guest = localStorage.getItem('token');
+          if (!fb && guest?.startsWith('demo_token_')) {
+            setToken(guest);
+            setUser({...JSON.parse(localStorage.getItem('user')||'{}'),role:'user'});
+          } else {setToken(null);setUser(null)}
         }
-      }
-      setIsLoading(false);
+      } finally {if(current===generation)setIsLoading(false)}
     });
-
-    return () => unsubscribe();
+    return () => {generation++;unsubscribe()};
   }, []);
 
   const login = async (email: string, password: string) => {
     setIsLoading(true);
-
-    // Hardcoded Admin Login
-    if (email === 'admin@darshana.com' && password === 'admin123') {
-      const adminUser: User = {
-        id: 'admin-123',
-        name: 'DarShana Admin',
-        email: 'admin@darshana.com',
-        role: 'admin',
-        notificationPreferences: {
-          emailNotifications: true,
-          festivalAlerts: true,
-          smsNotifications: true
-        }
-      };
-      const fakeToken = 'admin-token-secret-123';
-      
-      setToken(fakeToken);
-      setUser(adminUser);
-      localStorage.setItem('token', fakeToken);
-      localStorage.setItem('user', JSON.stringify(adminUser));
-      setIsLoading(false);
-      return;
-    }
 
     try {
       // 1. Primary: Try Firebase Email/Password Sign-In
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       
       // Enforce email verification for manual logins (except admin)
-      if (!userCredential.user.emailVerified && email !== 'admin@darshana.com') {
+      if (!userCredential.user.emailVerified) {
         // Resend verification link to user's Gmail
         await sendEmailVerification(userCredential.user).catch(() => {});
         await signOut(auth);
@@ -154,7 +120,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const idToken = await userCredential.user.getIdToken();
-      const mappedUser = mapFirebaseUser(userCredential.user);
+      const mappedUser = mapFirebaseUser(userCredential.user, (await userCredential.user.getIdTokenResult()).claims.admin === true ? 'admin' : 'user');
       
       setToken(idToken);
       setUser(mappedUser);
@@ -184,7 +150,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const idToken = await result.user.getIdToken();
-      const googleUser = mapFirebaseUser(result.user);
+      const googleUser = mapFirebaseUser(result.user, (await result.user.getIdTokenResult()).claims.admin === true ? 'admin' : 'user');
 
       setToken(idToken);
       setUser(googleUser);
@@ -249,15 +215,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(null);
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-
-      // Also notify backend API in background if backend is active
-      authApi.register({
-        fullName: name,
-        email,
-        phone,
-        password,
-        confirmPassword: password,
-      }).catch((e) => console.info('Backend registration sync skipped:', e.message));
 
     } catch (firebaseError: any) {
       console.error('Registration error:', firebaseError);

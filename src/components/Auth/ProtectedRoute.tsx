@@ -45,9 +45,7 @@ export const RequireAdmin: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   // Check if user is admin
-  const storedUser = user || JSON.parse(localStorage.getItem('user') || '{}');
-  
-  if (storedUser.role !== 'admin') {
+  if (user?.role !== 'admin') {
     return <Navigate to="/not-authorized" replace />;
   }
 

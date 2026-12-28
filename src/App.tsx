@@ -11,7 +11,7 @@ import EcoNotificationOverlay from "./components/EcoRewards/EcoNotificationOverl
 import PageLoadingSkeleton from "./components/PageLoadingSkeleton";
 
 // Auth Components
-import { GuestOnly, RequireAuth } from "./components/Auth/ProtectedRoute";
+import { GuestOnly, RequireAuth, RequireAdmin } from "./components/Auth/ProtectedRoute";
 import LoginOverlay from "./components/Auth/LoginOverlay";
 import SafetyModal from "./components/SafetyModal";
 import YatraShayak from "./components/YatraShayak";
@@ -117,7 +117,7 @@ const App: React.FC = () => {
                   <Route path="/booking" element={<Booking />} />
                   
                   {/* Admin Dashboard */}
-                  <Route path="/admin" element={<AdminDashboard />} />
+                  <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
                 </Routes>
               </Suspense>
             </main>

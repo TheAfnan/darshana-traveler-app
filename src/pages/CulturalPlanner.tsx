@@ -41,7 +41,7 @@ const CulturalPlanner: React.FC = () => {
 
   const [fromCity, setFromCity] = useState(searchParams.get('from') || 'Delhi');
   const [toCity, setToCity] = useState(searchParams.get('to') || 'Lucknow');
-  const [travelDate, setTravelDate] = useState(searchParams.get('date') || '2026-05-19'); // Default May to showcase Bada Mangal!
+  const [travelDate, setTravelDate] = useState(searchParams.get('date') || new Date(Date.now()+86400000).toISOString().slice(0,10)); // Default May to showcase Bada Mangal!
   const [isGenerating, setIsGenerating] = useState(false);
   const [plan, setPlan] = useState<CulturalPlan>(() => getCulturalTripPlan(toCity, travelDate, fromCity));
   const [tripAdvisorData, setTripAdvisorData] = useState<TripAdvisorResult>({ spots: [], isLive: false });
@@ -655,10 +655,10 @@ const CulturalPlanner: React.FC = () => {
                     <span className="font-semibold">Heritage Stay:</span>
                     <span className="font-bold text-slate-900">{selectedStay || plan.budgetStays[0]?.name}</span>
                   </div>
-                  {liveTrains[0] && (
+                  {liveTrainsData.trains[0] && (
                     <div className="flex justify-between items-center text-slate-700">
                       <span className="font-semibold">Transit Train:</span>
-                      <span className="font-bold text-blue-700">{liveTrains[0].trainName} (#{liveTrains[0].trainNumber})</span>
+                      <span className="font-bold text-blue-700">{liveTrainsData.trains[0].trainName} (#{liveTrainsData.trains[0].trainNumber})</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center pt-2 border-t border-stone-200 font-bold text-sm text-slate-900">

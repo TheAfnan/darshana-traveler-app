@@ -22,3 +22,5 @@ export interface MonumentResult {
   wikipediaExtract?: string;
   wikipediaDescription?: string;
 }
+
+export interface ARDestination {title:string; img:string; matchScore:number; pricePerDay?:number}

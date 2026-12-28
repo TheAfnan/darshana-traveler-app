@@ -147,7 +147,7 @@ const RouteFormPanel: React.FC<RouteFormPanelProps> = ({
         originLabel,
         destinationLabel: destinationInput,
         originCoords,
-        destinationCoords: destCity.coordinates,
+        destinationCoords: destCoords,
         coordinates,
         duration,
         alternatives,
