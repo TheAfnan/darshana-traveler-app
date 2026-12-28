@@ -1,3 +1,4 @@
+import { useSearchParams as useFestivalQuery } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -744,7 +745,9 @@ const NextMonthHighlight = ({ festivalsData }: { festivalsData: FestivalDataType
 
 // --- MAIN COMPONENT ---
 const Festivals = () => {
-  const [searchText, setSearchText] = useState('');
+  const [festivalQuery]=useFestivalQuery();
+  const [searchText, setSearchText] = useState(festivalQuery.get('search')||'');
+  useEffect(()=>setSearchText(festivalQuery.get('search')||''),[festivalQuery]);
   const [filterType, setFilterType] = useState('all');
   const [selectedMonth, setSelectedMonth] = useState('All Months');
   const [upcomingFilter, setUpcomingFilter] = useState<'none' | 'next_month' | 'current_month'>('none');

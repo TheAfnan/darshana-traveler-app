@@ -1,3 +1,4 @@
+import {todayIndia,nextSeason} from '../services/travelDate';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -58,31 +59,27 @@ const CulturalPlanner: React.FC = () => {
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const dest = searchParams.get('to') || toCity;
-    const origin = searchParams.get('from') || fromCity;
-    const date = searchParams.get('date') || travelDate;
-    
-    getDynamicCulturalPlan(dest, date, origin).then(dynamicPlan => {
-      setPlan(dynamicPlan);
-    });
-
-    // Fetch TripAdvisor & IRCTC RapidAPIs
-    fetchTripAdvisorSpots(dest).then(res => setTripAdvisorData(res));
-    fetchLiveTrainOptions(origin, dest).then(res => setLiveTrainsData(res));
-  }, [searchParams, toCity, fromCity]);
-
-  const handlePlanSearch = async () => {
-    if (!toCity.trim()) return;
-    setIsGenerating(true);
-    fetchTripAdvisorSpots(toCity).then(res => setTripAdvisorData(res));
-    fetchLiveTrainOptions(fromCity, toCity).then(res => setLiveTrainsData(res));
-    
-    const newPlan = await getDynamicCulturalPlan(toCity, travelDate, fromCity);
-    setPlan(newPlan);
-    setIsGenerating(false);
-    setSearchParams({ from: fromCity, to: toCity, date: travelDate });
-  };
+  const [refresh,setRefresh]=useState(0)
+  useEffect(()=>{
+    let active=true
+    const dest=searchParams.get('to')?.trim()||'Lucknow'
+    const origin=searchParams.get('from')?.trim()||'Delhi'
+    const date=searchParams.get('date')||todayIndia(new Date(Date.now()+86400000))
+    setToCity(dest);setFromCity(origin);setTravelDate(date)
+    setSelectedStay('');setIsBookingModalOpen(false);setConfirmedBookingId(null)
+    setPlan(getCulturalTripPlan(dest,date,origin))
+    setLiveTrainsData({trains:[],isLive:false});setTripAdvisorData({spots:[],isLive:false})
+    setIsGenerating(true)
+    getDynamicCulturalPlan(dest,date,origin).then(v=>{if(active)setPlan(v)}).catch(()=>{}).finally(()=>{if(active)setIsGenerating(false)})
+    fetchTripAdvisorSpots(dest).then(v=>{if(active)setTripAdvisorData(v)}).catch(()=>{})
+    fetchLiveTrainOptions(origin,dest).then(v=>{if(active)setLiveTrainsData(v)}).catch(()=>{})
+    return ()=>{active=false}
+  },[searchParams,refresh])
+  const handlePlanSearch=()=>{
+    if (!toCity.trim() || !fromCity.trim() || !travelDate) {alert('Enter both places and a travel date.');return}
+    setSearchParams({from:fromCity.trim(),to:toCity.trim(),date:travelDate})
+    setRefresh(n=>n+1)
+  }
 
   const handleDirectBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -269,7 +266,7 @@ const CulturalPlanner: React.FC = () => {
             <h3 className="text-sm font-bold text-slate-900">
               When & Where: Peak Seasonal Moments in India
             </h3>
-            <span className="text-xs text-slate-400">Select any month to view live event</span>
+            <span className="text-xs text-slate-400">Select a month for seasonal suggestions</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -278,9 +275,7 @@ const CulturalPlanner: React.FC = () => {
                 key={radar.monthNum}
                 onClick={() => {
                   const top = radar.topDestinations[0];
-                  setToCity(top.city);
-                  setTravelDate(top.targetDate);
-                  setPlan(getCulturalTripPlan(top.city, top.targetDate, fromCity));
+                  setSearchParams({from:fromCity,to:top.city,date:nextSeason(top.targetDate)});
                 }}
                 className="p-3 text-left bg-stone-50 hover:bg-amber-50/80 border border-stone-200 hover:border-amber-300 rounded-xl transition group flex flex-col justify-between h-24"
               >

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import {DESTINATIONS} from '../data/destinations';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search, MapPin, ArrowRight, Sparkles } from 'lucide-react';
 import lucknowRumiImg from '../images/lucknow-rumi-darwaza.jpg';
 import nainitalLakeImg from '../images/nainital-lake.jpg';
@@ -198,16 +199,29 @@ const CITIES_DATA: CityItem[] = [
   }
 ];
 
+const additions:CityItem[]=DESTINATIONS.filter(place=>!CITIES_DATA.some(item=>item.id===place.id||item.name.toLowerCase()===place.title.toLowerCase())).map(place=>{
+  const state=place.state || place.location?.state || 'India'
+  const region:CityItem['region']=/Kerala|Karnataka|Tamil|Telangana|Andhra|Puducherry|Lakshadweep/i.test(state)?'South':
+    /Odisha|Bengal|Bihar|Jharkhand|Manipur|Assam|Mizoram|Meghalaya|Nagaland|Sikkim|Arunachal|Tripura|Andaman/i.test(state)?'East':
+    /Gujarat|Goa|Maharashtra|Rajasthan|Madhya|Chhattisgarh|Daman/i.test(state)?'West':'North'
+  return {id:'gem-'+place.id,name:place.title,region,state,isPopular:false,
+    img:place.img.includes('pin.it/')?lucknowRumiImg:place.img,desc:place.description||place.tags.join(' · '),tag:place.label}
+})
+const catalogue=[...CITIES_DATA,...additions]
 type FilterType = 'All' | 'Popular' | 'North' | 'South' | 'East' | 'West';
 
 const AllCities: React.FC = () => {
-  const [search, setSearch] = useState('');
+  const [params]=useSearchParams()
+  const interest=params.get('interest')
+  const [search, setSearch] = useState(params.get('q')||'');
+  const interestPattern=({'Adventure Tours':/trek|hike|valley|mountain|adventure/i,'Luxury Trains':/palace|royal|jaipur|agra|train/i,'Cruises':/cruise|water|river|lake|island/i,'Villas & Stays':/beach|hill|stay|goa|resort/i,'Monuments':/heritage|fort|monument|temple|palace/i} as Record<string,RegExp>)[interest]
+  const priority=(city:CityItem)=>Number(interestPattern?.test([city.name,city.desc,city.tag].join(' '))||false)
   const [activeFilter, setActiveFilter] = useState<FilterType>('All');
 
   const filterOptions: FilterType[] = ['All', 'Popular', 'North', 'South', 'East', 'West'];
 
   const filteredCities = useMemo(() => {
-    return CITIES_DATA.filter((city) => {
+    return catalogue.filter((city) => {
       // 1. Region / Popularity filter
       if (activeFilter === 'Popular' && !city.isPopular) return false;
       if (activeFilter === 'North' && city.region !== 'North') return false;
@@ -222,12 +236,12 @@ const AllCities: React.FC = () => {
         const matchesState = city.state.toLowerCase().includes(q);
         const matchesDesc = city.desc.toLowerCase().includes(q);
         const matchesTag = city.tag.toLowerCase().includes(q);
-        return matchesName || matchesState || matchesDesc || matchesTag;
+        return matchesName || matchesState || matchesDesc || matchesTag || q.split(/\s+/).every(word=>[city.name,city.state,city.desc,city.tag].join(' ').toLowerCase().includes(word));
       }
 
       return true;
-    });
-  }, [activeFilter, search]);
+    }).sort((a,b)=>priority(b)-priority(a));
+  }, [activeFilter, search,interest]);
 
   return (
     <section className="min-h-screen bg-stone-50/50 py-12 pt-28 border-y border-slate-100 font-sans">
@@ -345,7 +359,7 @@ const AllCities: React.FC = () => {
                   <div className="flex justify-between items-center pt-3 border-t border-stone-100">
                     <Link
                       className="text-teal-700 hover:text-teal-900 font-semibold text-xs inline-flex items-center gap-1 transition group-hover:translate-x-0.5"
-                      to={`/planner?to=${city.name}`}
+                      to={`/planner?to=${encodeURIComponent(city.name)}`}
                     >
                       <span>Explore Itinerary</span>
                       <ArrowRight size={13} />

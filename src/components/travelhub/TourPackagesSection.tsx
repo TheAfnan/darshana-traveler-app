@@ -1,3 +1,4 @@
+import { Link as TripLink, useSearchParams } from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { 
@@ -852,10 +853,12 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   const [confirmedBookingId, setConfirmedBookingId] = useState<string>('');
 
   // Filtered packages
+  const [query,changeQuery]=useSearchParams();
+  const term=query.get('search')?.trim()||'';
   const filteredPackages = useMemo(() => {
-    if (activeCategory === 'all') return PACKAGES_DATA;
-    return PACKAGES_DATA.filter(p => p.category === activeCategory);
-  }, [activeCategory]);
+    return PACKAGES_DATA.filter(p => (activeCategory==='all'||p.category===activeCategory) &&
+      term.toLowerCase().split(/\s+/).every(word=>[p.title,p.subtitle,p.hotel,...p.placesCovered].join(' ').toLowerCase().includes(word)));
+  }, [activeCategory,term]);
 
   // Pricing calculations
   const calculateTotal = () => {
@@ -935,9 +938,10 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
       <div className="mt-6 text-center">
         <span className="text-xs sm:text-sm text-stone-500 font-medium">
           Showing <strong>{filteredPackages.length}</strong> {filteredPackages.length === 1 ? 'curated package' : 'curated packages'}
-          {activeCategory !== 'all' && (
+          {term && <> for <strong>{term}</strong> · <TripLink className="text-amber-700 underline" to={'/planner?to='+encodeURIComponent(term)}>Plan a trip</TripLink></>}
+          {(activeCategory !== 'all'||term) && (
             <button 
-              onClick={() => setActiveCategory('all')}
+              onClick={() => {setActiveCategory('all');changeQuery({})}}
               className="ml-2 text-amber-700 underline font-semibold hover:text-amber-800 cursor-pointer"
             >
               (Show all)

@@ -202,7 +202,7 @@ const Home: React.FC = () => {
               <div className="p-6 relative z-10">
                 <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-orange-600 transition-colors">{dest.name}</h3>
                 <p className="text-slate-600 text-sm mb-5 line-clamp-2">{dest.desc}</p>
-                <Link to="/register" className="text-orange-600 font-bold hover:text-orange-700 flex items-center gap-2 group/link">
+                <Link to={`/planner?to=${encodeURIComponent(dest.name)}`} className="text-orange-600 font-bold hover:text-orange-700 flex items-center gap-2 group/link">
                   Plan Trip <ArrowRight size={16} className="group-hover/link:translate-x-1 transition-transform" />
                 </Link>
               </div>
@@ -231,7 +231,7 @@ const Home: React.FC = () => {
                 </div>
                 <h3 className="text-lg font-bold text-slate-900 mb-3 group-hover:text-orange-600 transition-colors">{service.title}</h3>
                 <p className="text-slate-600 text-sm mb-6 line-clamp-3 group-hover:text-slate-700">{service.desc}</p>
-                <Link to="/register" className="mt-auto px-5 py-2.5 border-2 border-orange-400 text-orange-600 font-bold rounded-full text-sm hover:bg-orange-600 hover:text-white hover:border-orange-600 transition-all duration-300 transform hover:scale-105">
+                <Link to={`/cities?interest=${encodeURIComponent(service.title)}`} className="mt-auto px-5 py-2.5 border-2 border-orange-400 text-orange-600 font-bold rounded-full text-sm hover:bg-orange-600 hover:text-white hover:border-orange-600 transition-all duration-300 transform hover:scale-105">
                   Plan my trip
                 </Link>
               </div>
