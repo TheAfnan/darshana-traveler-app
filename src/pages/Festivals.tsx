@@ -1,3 +1,4 @@
+import {request} from '../services/api'
 import { useSearchParams as useFestivalQuery } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import L from 'leaflet';
@@ -758,12 +759,21 @@ const Festivals = () => {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [userCityName, setUserCityName] = useState<string>('');
   const [isLocating, setIsLocating] = useState(false);
+  const [locationNotice,setLocationNotice]=useState('')
+  const shareCard=async(name:string)=>{
+    const url=window.location.href.split('#')[0]+'#/festivals?search='+encodeURIComponent(name)
+    try{
+      if(navigator.share)await navigator.share({title:name,url})
+      else {await navigator.clipboard.writeText(url);alert('Festival link copied.')}
+    }catch(e){if(e.name!=='AbortError')prompt('Copy this DarShana link',url)}
+  }
 
   const [isFilterOpen, setIsFilterOpen] = useState(false); // For the unified button dropdown
   const cardsSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Quick Switch City Preset
   const setCityPreset = (cityName: string, lat: number, lng: number) => {
+    setLocationNotice('')
     setUserCoords({ lat, lng });
     setUserCityName(cityName);
     setShowLiveLocation(true);
@@ -771,47 +781,30 @@ const Festivals = () => {
 
   // Helper for Geoapify RapidAPI Reverse Geocode
   const fetchReverseGeocodeCity = async (lat: number, lng: number): Promise<string> => {
-    const apiKey = import.meta.env.VITE_RAPIDAPI_KEY || 'a2392822c7mshb631d872f755723p1e1f2fjsnfbe892df2e57';
-    
-    // 1. Try Geoapify Reverse Geocoding (RapidAPI)
-    try {
-      const res = await fetch(`https://geoapify-reverse-geocoding.p.rapidapi.com/v1/geocode/reverse?lat=${lat}&lon=${lng}&limit=1&lang=en`, {
-        headers: {
-          'x-rapidapi-key': apiKey,
-          'x-rapidapi-host': 'geoapify-reverse-geocoding.p.rapidapi.com'
-        }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.features?.[0]?.properties) {
-          const prop = data.features[0].properties;
-          const city = prop.city || prop.suburb || prop.county || prop.state_district || 'Lucknow';
-          const state = prop.state_code || 'UP';
-          return `${city}, ${state}`;
-        }
-      }
-    } catch (e) {
-      console.warn('Geoapify RapidAPI failed, trying BigDataCloud:', e);
-    }
-
-    // 2. High-Accuracy Hardware GPS Reverse Geocoder (BigDataCloud)
+    lat=Number(lat.toFixed(2));lng=Number(lng.toFixed(2))
+    try{
+      const data=await request('/places/city','POST',{lat,lng},5000)
+      if(data.city)return data.city
+    }catch{}
+    // Limit reverse lookup precision to roughly a kilometre.
     try {
       const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
       if (res.ok) {
         const data = await res.json();
-        const city = data.city || data.locality || data.principalSubdivision || 'Lucknow';
-        return `${city}, ${data.principalSubdivisionCode || 'UP'}`;
+        const city = data.city || data.locality || data.principalSubdivision || 'GPS';
+        return [city,data.principalSubdivisionCode].filter(Boolean).join(', ');
       }
     } catch (e) {
       console.warn('BigDataCloud fallback:', e);
     }
 
-    return 'Lucknow, UP';
+    return 'GPS';
   };
 
   // Live Location Toggle (Hardware GPS + Geoapify RapidAPI)
   const handleToggleLiveLocation = async () => {
-    if (showLiveLocation) {
+    if (showLiveLocation||locationNotice) {
+      setLocationNotice('')
       setShowLiveLocation(false);
       setUserCoords(null);
       setUserCityName('');
@@ -819,6 +812,7 @@ const Festivals = () => {
     }
 
     setIsLocating(true);
+    setLocationNotice('')
 
     if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
@@ -832,19 +826,14 @@ const Festivals = () => {
           setShowLiveLocation(true);
           setIsLocating(false);
         },
-        async (err) => {
-          console.warn('GPS denied or timed out, using Lucknow GPS coordinates:', err);
-          setUserCoords({ lat: 26.8467, lng: 80.9462 });
-          setUserCityName('Lucknow, UP');
-          setShowLiveLocation(true);
+        () => {
+          setLocationNotice('Location unavailable. Choose a starting city below or allow GPS and try again.')
           setIsLocating(false);
         },
         { timeout: 7000, enableHighAccuracy: true, maximumAge: 0 }
       );
     } else {
-      setUserCoords({ lat: 26.8467, lng: 80.9462 });
-      setUserCityName('Lucknow, UP');
-      setShowLiveLocation(true);
+      setLocationNotice('This browser cannot access GPS. Choose a starting city below.')
       setIsLocating(false);
     }
   };
@@ -889,11 +878,10 @@ const Festivals = () => {
     // 5. Live Location Proximity Sort & Filter
     if (showLiveLocation && userCoords) {
       cards = cards.map(c => {
-        const lat = ('lat' in c && typeof c.lat === 'number') ? c.lat : 28.6139;
-        const lng = ('lng' in c && typeof c.lng === 'number') ? c.lng : 77.209;
-        const dist = calculateDistanceKm(userCoords.lat, userCoords.lng, lat, lng);
+        if(!Number.isFinite(c.lat)||!Number.isFinite(c.lng))return c
+        const dist = calculateDistanceKm(userCoords.lat, userCoords.lng, c.lat, c.lng);
         return { ...c, distanceKm: dist };
-      }).sort((a: any, b: any) => (a.distanceKm || 0) - (b.distanceKm || 0));
+      }).sort((a: any, b: any) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     }
 
     return cards;
@@ -1085,7 +1073,7 @@ const Festivals = () => {
                 {isLocating 
                   ? 'Locating GPS...' 
                   : showLiveLocation 
-                    ? `Live: ${userCityName || 'Active'}` 
+                    ? `Near ${userCityName || 'you'}` 
                     : 'Live Location'}
               </span>
             </button>
@@ -1108,7 +1096,7 @@ const Festivals = () => {
         </div>
 
         {/* LIVE LOCATION RADAR BANNER */}
-        {showLiveLocation && (
+        {(showLiveLocation||locationNotice) && (
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1121,13 +1109,13 @@ const Festivals = () => {
                 </div>
                 <div>
                   <h4 className="font-bold text-sm text-stone-900 flex items-center gap-2">
-                    <span>Live Location: <strong className="text-teal-900">{userCityName || 'Lucknow, Uttar Pradesh'}</strong></span>
+                    <span>{locationNotice||'Starting point'} <strong className="text-teal-900">{userCityName}</strong></span>
                     <span className="bg-teal-100 text-teal-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      LIVE RADAR
+                      NEARBY
                     </span>
                   </h4>
                   <p className="text-xs text-stone-600">
-                    Showing cultural festivals, heritage monuments & traditions sorted by nearest distance to you.
+                    Choose an origin to sort cultural festivals, monuments and traditions by distance.
                   </p>
                 </div>
               </div>
@@ -1135,7 +1123,7 @@ const Festivals = () => {
                 onClick={handleToggleLiveLocation}
                 className="text-xs text-teal-800 hover:text-stone-900 font-bold underline whitespace-nowrap"
               >
-                Turn Off GPS
+                Reset origin
               </button>
             </div>
 
@@ -1193,7 +1181,7 @@ const Festivals = () => {
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                         onError={(e) => {
                           const img = e.target as HTMLImageElement;
-                          img.src = 'https://via.placeholder.com/500x300?text=Festival+Image';
+                          img.style.visibility='hidden';
                         }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-80"></div>
@@ -1390,7 +1378,7 @@ const Festivals = () => {
                 </div>
 
                 <div className="mt-8 pt-8 border-t border-stone-100 flex justify-between items-center">
-                  <button className="text-stone-500 hover:text-stone-800 font-medium text-sm flex items-center gap-2">
+                  <button onClick={()=>shareCard(selectedCard.name)} className="text-stone-500 hover:text-stone-800 font-medium text-sm flex items-center gap-2">
                     <Share2 size={16} /> Share
                   </button>
                   <button 

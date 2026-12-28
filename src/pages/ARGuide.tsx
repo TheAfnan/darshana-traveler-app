@@ -152,8 +152,10 @@ export const ARGuide: React.FC = () => {
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    if(!video.videoWidth||!video.videoHeight){setCameraError('Wait for the camera to start.');return}
+    const scale=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight))
+    canvas.width=Math.round(video.videoWidth*scale)
+    canvas.height=Math.round(video.videoHeight*scale)
 
     const ctx = canvas.getContext('2d');
     if (ctx) {
@@ -252,7 +254,7 @@ export const ARGuide: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter your Google Gemini API key to enable live camera recognition for Indian monuments, palaces, and heritage architecture.
+              The server handles recognition by default. A personal Google Gemini key is optional and stays in this browser.
             </p>
 
             <form onSubmit={handleSaveApiKey} className="space-y-3">
@@ -800,7 +802,7 @@ export const ARGuide: React.FC = () => {
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
                   <Link
-                    to="/travelhub"
+                    to={'/travelhub?category='+encodeURIComponent(monumentResult.travelHubTag||'all')}
                     className="w-full sm:w-auto px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                   >
                     <span>Explore in Travel Hub</span>

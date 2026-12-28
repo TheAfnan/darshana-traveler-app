@@ -1,7 +1,7 @@
 import {Conversation} from '../components/Guide/Conversation'
 import {useTranslation} from 'react-i18next'
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate,useSearchParams } from 'react-router-dom';
 import { Calendar, Loader, AlertCircle, X, Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { bookingApi } from '../services/api';
@@ -9,11 +9,16 @@ import { bookingApi } from '../services/api';
 const MyBookings = () => {
   const {t}=useTranslation()
   const { isAuthenticated, user } = useAuth();
-  const [details,setDetails]=useState('');
+  const [params]=useSearchParams()
+  const [details,setDetails]=useState(params.get('id')||'')
+
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  useEffect(()=>{
+    if(!isLoading&&params.get('id'))document.getElementById('booking-'+params.get('id'))?.scrollIntoView({block:'center'})
+  },[params,isLoading])
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -84,7 +89,7 @@ const MyBookings = () => {
         ) : (
           <div className="grid grid-cols-1 gap-6">
             {bookings.map((booking) => (
-              <div key={booking._id} className={'break-words '+(details&&details!==booking.bookingId?'print:hidden ':'')+'bg-white rounded-xl shadow hover:shadow-lg transition-shadow overflow-hidden'}>
+              <div id={'booking-'+booking.bookingId} key={booking._id} className={'break-words '+(details&&details!==booking.bookingId?'print:hidden ':'')+'bg-white rounded-xl shadow hover:shadow-lg transition-shadow overflow-hidden'}>
                 <div className="p-6">
                   <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
                     <div className="min-w-0 break-all">

@@ -62,7 +62,7 @@ const CulturalPlanner: React.FC = () => {
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(null);
 
-  const stayChoice=plan.budgetStays.find(stay=>stay.name===selectedStay)||plan.budgetStays[0]
+  const stayChoice=selectedStay?plan.budgetStays.find(stay=>stay.name===selectedStay):plan.budgetStays[0]
   const [refresh,setRefresh]=useState(0)
   useEffect(()=>{
     let active=true
@@ -70,7 +70,9 @@ const CulturalPlanner: React.FC = () => {
     const origin=searchParams.get('from')?.trim()||'Delhi'
     const date=searchParams.get('date')||todayIndia(new Date(Date.now()+86400000))
     setToCity(dest);setFromCity(origin);setTravelDate(date)
-    setSelectedStay('');setIsBookingModalOpen(false);setConfirmedBookingId(null)
+    const stay=searchParams.get('stay')?.trim().slice(0,140)
+    setSelectedStay(stay||'');setIsBookingModalOpen(!!stay);setConfirmedBookingId(null)
+    setGuestsCount(Math.min(10,Math.max(1,parseInt(searchParams.get('guests')||'2',10)||2)))
     setPlan(getCulturalTripPlan(dest,date,origin))
     setLiveTrainsData({trains:[],isLive:false});setTripAdvisorData({spots:[],isLive:false})
     setIsGenerating(true)
@@ -96,7 +98,7 @@ const CulturalPlanner: React.FC = () => {
       const row=await reserve({product:'planner',stay:selectedStay||plan.budgetStays[0]?.name||'Heritage Homestay',
         date:travelDate,from:fromCity,destination:plan.destination,guests:guestsCount,
         contact:{name:travelerName,phone:travelerPhone,email:travelerEmail},
-        notes:'Payment preference: '+paymentMethod+'. Indicative price ₹'+((stayChoice?.pricePerNight||1200)*guestsCount)})
+        notes:'Payment preference: '+paymentMethod+(stayChoice?'. Indicative price ₹'+(stayChoice.pricePerNight*guestsCount):'. Please quote this property.')})
       if(!hasAccount)beginGuest()
       setConfirmedBookingId(row.bookingId)
     } catch(error){alert(error.message)}
@@ -647,7 +649,7 @@ const CulturalPlanner: React.FC = () => {
                   )}
                   <div className="flex justify-between items-center pt-2 border-t border-stone-200 font-bold text-sm text-slate-900">
                     <span>Estimated Total:</span>
-                    <span className="text-emerald-700">₹{((stayChoice?.pricePerNight || 1200) * guestsCount).toLocaleString()}</span>
+                    <span className="text-emerald-700">{stayChoice?'₹'+(stayChoice.pricePerNight*guestsCount).toLocaleString():'Quote requested'}</span>
                   </div>
                 </div>
 

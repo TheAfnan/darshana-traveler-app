@@ -77,6 +77,27 @@ const Profile = () => {
     }
   };
 
+  const uploadPhoto=async(e:React.ChangeEvent<HTMLInputElement>)=>{
+    const image=e.target.files?.[0]
+    if(!image)return
+    e.target.value=''
+    setError('');setSuccess('');setIsLoading(true)
+    try{
+      if(!/^image\/(jpeg|png|webp)$/.test(image.type)||image.size>10*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo up to 10 MB.')
+      const bitmap=await createImageBitmap(image)
+      const size=Math.min(bitmap.height,bitmap.width)
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=192
+      canvas.getContext('2d')!.drawImage(bitmap,(bitmap.width-size)/2,(bitmap.height-size)/2,size,size,0,0,192,192)
+      bitmap.close()
+      const profileImage=canvas.toDataURL('image/jpeg',0.78)
+      const result=await userApi.updateProfileImage(profileImage)
+      if(!result.success)throw Error(result.error)
+      updateUser({profileImage})
+      setSuccess('Profile photo saved.')
+    }catch(e){setError(e.message||'Unable to save this image.')}
+    finally{setIsLoading(false)}
+  }
   const handleDeleteAccount = async () => {
     if (!window.confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
       return;
@@ -129,12 +150,13 @@ const Profile = () => {
         <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
           {/* Profile Header with Avatar */}
           <div className="bg-gradient-to-r from-teal-500 to-blue-500 p-8 text-white">
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-6 break-all">
               <div className="relative">
                 <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center">
-                  <User size={48} className="text-teal-600" />
+                  {user.profileImage?<img src={user.profileImage} alt="Profile" className="rounded-full w-full h-full object-cover"/>:<User size={48} className="text-teal-600" />}
                 </div>
-                <button className="absolute bottom-0 right-0 bg-white text-teal-600 p-2 rounded-full shadow-lg hover:bg-gray-100 transition-colors">
+                <input id="profile-image" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadPhoto}/>
+                <button disabled={isLoading} onClick={()=>document.getElementById('profile-image')?.click()} aria-label="Change profile photo" className="absolute bottom-0 right-0 bg-white text-teal-600 p-2 rounded-full shadow-lg hover:bg-gray-100 transition-colors">
                   <Camera size={20} />
                 </button>
               </div>
@@ -332,7 +354,7 @@ const Profile = () => {
           {/* Danger Zone */}
           <div className="border-t border-gray-200 p-8 bg-red-50">
             <h3 className="text-lg font-bold text-red-900 mb-4">Danger Zone</h3>
-            <p className="text-red-700 mb-4">Delete your account and all associated data. This action cannot be undone.</p>
+            <p className="text-red-700 mb-4">Delete your profile, rewards, reviews and messages. Close outstanding requests first. De-identified reservation records remain for reconciliation.</p>
             <div className="flex gap-3">
               <button
                 onClick={handleDeleteAccount}

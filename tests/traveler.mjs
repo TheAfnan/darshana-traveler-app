@@ -19,6 +19,10 @@ try{
    let json={}
    if(url.pathname==='/api/eco/sync')json={points:0,lifetimePoints:0,streak:0,activities:[],redeemedRewards:[]}
    if(url.pathname==='/api/eco/leaderboard')json={top:[]}
+   if(url.pathname==='/api/language/list')json={languages:[{name:'English',code:'en'},{name:'हिन्दी',code:'hi'}]}
+   if(url.pathname==='/api/language/user-language')json={language:'en'}
+   if(url.pathname==='/api/bookings/my-bookings')json={data:[]}
+   if(url.pathname==='/api/trips/my-trips')json={upcomingTrips:[],pastTrips:[]}
    if(url.pathname==='/api/bookings/options')json={online:[]}
    if(['/api/guides','/api/reviews/all'].includes(url.pathname))json=[]
    if(url.pathname==='/api/festivals/alerts')json={alerts:[],subscribed:[]}
@@ -32,8 +36,10 @@ try{
    return route.fulfill({json,headers:{'Access-Control-Allow-Origin':host}})
  })
  const visit=async path=>{
+   await page.goto('about:blank')
    await page.goto(host+'/#/'+path,{waitUntil:'domcontentloaded'})
    await page.waitForFunction(()=>document.querySelector('main')?.innerText.trim().length>30)
+   await page.waitForFunction(()=>!document.querySelector('main')?.innerText.includes('Loading…'))
    console.log('Rendered',path||'home')
  }
  await visit('cities')
@@ -45,6 +51,9 @@ try{
  await visit('city/lucknow')
  await page.locator('#destination-search').waitFor({state:'attached'})
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile layout overflow')
+ await page.getByRole('button',{name:'View plan',exact:true}).click()
+ await page.getByText('Daily Itinerary',{exact:true}).first().waitFor()
+ await page.getByRole('button',{name:'Close itinerary'}).click()
  await visit('rewards')
  await page.getByText('Available Eco Balance',{exact:true}).first().waitFor()
  await visit('safety')
@@ -59,7 +68,7 @@ try{
  await page.locator('main button:visible').filter({hasText:/Request booking.*₹/}).first().click()
  await page.getByText('No payment taken').first().waitFor()
  assert.equal(requests,1)
- for(const path of ['','travelhub','guides','ar-guide','planner','green-route-planner','festivals','assistant','travel-essentials']){
+ for(const path of ['','my-trips','my-bookings','profile','language','travelhub','guides','ar-guide','planner','green-route-planner','festivals','assistant','travel-essentials']){
    await visit(path)
  }
  assert.deepEqual(errors,[])

@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   ChevronDown
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link,useSearchParams } from 'react-router-dom';
 
 import DestinationsSection from '../components/travelhub/DestinationsSection';
 import ReviewsSection from '../components/travelhub/ReviewsSection';
@@ -25,7 +25,10 @@ const CANONICAL_CATEGORIES: { id: TourCategory; label: string }[] = [
 ];
 
 const TravelHub: React.FC = () => {
-  const [activeCategory, setActiveCategory] = useState<TourCategory>('all');
+  const [params]=useSearchParams()
+  const category=CANONICAL_CATEGORIES.find(c=>c.id===params.get('category'))?.id||'all'
+  const [activeCategory,setActiveCategory]=useState<TourCategory>(category)
+  React.useEffect(()=>setActiveCategory(category),[category])
 
   const scrollToPackages = () => {
     const el = document.getElementById('packages');

@@ -21,7 +21,7 @@ interface Trip {
 
 const MyTrips: React.FC = () => {
   const {t}=useTranslation()
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated,user } = useAuth();
   const navigate = useNavigate();
   const [upcomingTrips, setUpcomingTrips] = useState<Trip[]>([]);
   const [pastTrips, setPastTrips] = useState<Trip[]>([]);
@@ -35,9 +35,11 @@ const MyTrips: React.FC = () => {
       return;
     }
 
+    let active=true
     const fetchTrips = async () => {
       setIsLoading(true);
       const response = await tripApi.getMyTrips();
+      if(!active)return
       if (response.success && response.data) {
         const data = response.data as any;
         setUpcomingTrips(data.upcomingTrips || []);
@@ -49,7 +51,8 @@ const MyTrips: React.FC = () => {
     };
 
     fetchTrips();
-  }, [isAuthenticated, navigate]);
+    return ()=>{active=false}
+  }, [isAuthenticated,user?.id,navigate]);
 
   if (isLoading) {
     return (
@@ -156,7 +159,7 @@ const MyTrips: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <Calendar size={16} className="text-gray-400" />
                       <p className="text-sm font-medium">
-                        {new Date(trip.date).toLocaleDateString()}
+                        {new Date(trip.date+'T12:00:00').toLocaleDateString()}
                       </p>
                     </div>
                   </div>
@@ -180,7 +183,7 @@ const MyTrips: React.FC = () => {
                   </div>
                 </div>
 
-                <button className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-semibold transition-colors">
+                <button onClick={()=>navigate('/my-bookings?id='+encodeURIComponent(trip.bookingId))} className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-semibold transition-colors">
                   View Details
                 </button>
               </div>
