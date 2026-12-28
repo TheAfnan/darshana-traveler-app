@@ -174,7 +174,7 @@ const MyTrips: React.FC = () => {
                     <p className="text-xs text-gray-500 uppercase font-semibold mb-1">
                       Total Price
                     </p>
-                    <p className="text-xl font-bold text-blue-600">₹{trip.totalPrice.toLocaleString()}</p>
+                    <p className="text-xl font-bold text-blue-600">{trip.totalPrice?'₹'+trip.totalPrice.toLocaleString():'Awaiting quote'}</p>
                   </div>
                 </div>
 

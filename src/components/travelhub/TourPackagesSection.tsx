@@ -1,3 +1,5 @@
+import { reserve } from '../../services/reserve';
+import { todayIndia } from '../../services/travelDate';
 import { Link as TripLink, useSearchParams } from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -835,7 +837,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   // Booking Modal State
   const [bookingPackage, setBookingPackage] = useState<TourPackage | null>(null);
   const [travelersCount, setTravelersCount] = useState<number>(2);
-  const [travelDate, setTravelDate] = useState<string>('2026-09-15');
+  const [travelDate, setTravelDate] = useState<string>(todayIndia(new Date(Date.now()+86400000)));
   const [selectedAddons, setSelectedAddons] = useState<{ [key: string]: boolean }>({
     guide: true,
     foodWalk: false,
@@ -881,7 +883,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
     setSelectedItineraryPackage(null);
   };
 
-  const handleConfirmBooking = (e: React.FormEvent) => {
+  const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
       setBookingError('Please enter your full name, email, and phone number.');
@@ -890,32 +892,14 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
     setBookingError('');
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const generatedId = `DAR-EXP-${Math.floor(1000 + Math.random() * 9000)}`;
-      setConfirmedBookingId(generatedId);
-      setIsSubmitting(false);
-      setBookingConfirmed(true);
-
-      // Save into localStorage for traveler persistence
-      try {
-        const existing = JSON.parse(localStorage.getItem('darshana_tour_bookings') || '[]');
-        const newBooking = {
-          bookingId: generatedId,
-          packageTitle: bookingPackage?.title,
-          travelers: travelersCount,
-          date: travelDate,
-          totalAmount: calculateTotal(),
-          leadName: customerName,
-          email: customerEmail,
-          phone: customerPhone,
-          timestamp: new Date().toISOString(),
-          status: 'Confirmed'
-        };
-        localStorage.setItem('darshana_tour_bookings', JSON.stringify([newBooking, ...existing]));
-      } catch (err) {
-        console.warn('Booking storage notice:', err);
-      }
-    }, 1000);
+    try {
+      const row=await reserve({product:bookingPackage.id,guests:travelersCount,date:travelDate,
+        expectedTotal:calculateTotal(),addons:selectedAddons,notes:Object.keys(selectedAddons).filter(k=>selectedAddons[k]).join(', '),
+        contact:{name:customerName,email:customerEmail,phone:customerPhone}})
+      setConfirmedBookingId(row.bookingId)
+      setBookingConfirmed(true)
+    } catch(error) {setBookingError(error.message)}
+    finally{setIsSubmitting(false)}
   };
 
   return (
@@ -1215,7 +1199,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       Preferred Departure Date
                     </label>
                     <input 
-                      type="date"
+                      type="date" min={todayIndia()}
                       value={travelDate}
                       onChange={(e) => setTravelDate(e.target.value)}
                       className="w-full bg-white px-3 py-1.5 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-800 outline-none focus:border-amber-600"
@@ -1332,7 +1316,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                     disabled={isSubmitting}
                     className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs sm:text-sm transition shadow-sm cursor-pointer whitespace-nowrap"
                   >
-                    {isSubmitting ? 'Confirming Reservation...' : 'Confirm & Reserve Package'}
+                    {isSubmitting ? 'Confirming Reservation...' : 'Request reservation'}
                   </button>
                 </div>
 
@@ -1346,13 +1330,13 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
                 <div>
                   <span className="text-xs font-bold text-emerald-800 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full">
-                    BOOKING RESERVED SUCCESSFULLY
+                    REQUEST RECEIVED
                   </span>
                   <h3 className="text-2xl font-bold font-serif text-stone-900 mt-2">
-                    Pack Your Bags, {customerName}!
+                    Thank you, {customerName}!
                   </h3>
                   <p className="text-xs text-stone-600 max-w-md mx-auto mt-1">
-                    Your reservation for <strong className="text-stone-900">{bookingPackage.title}</strong> has been confirmed for <strong>{travelersCount} travelers</strong> departing on <strong>{travelDate}</strong>.
+                    Your reservation for <strong className="text-stone-900">{bookingPackage.title}</strong> is pending operator confirmation for <strong>{travelersCount} travelers</strong> departing on <strong>{travelDate}</strong>.
                   </p>
                 </div>
 
@@ -1365,11 +1349,11 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-stone-500 font-medium">Amount Confirmed</span>
+                    <span className="text-stone-500 font-medium">Estimated amount</span>
                     <span className="font-bold text-emerald-800">₹{calculateTotal().toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-stone-500 font-medium">Confirmation Email</span>
+                    <span className="text-stone-500 font-medium">Contact Email</span>
                     <span className="text-stone-800 font-medium">{customerEmail}</span>
                   </div>
                   <div className="flex justify-between items-center">

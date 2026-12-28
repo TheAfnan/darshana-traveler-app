@@ -30,7 +30,77 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useEcoRewards } from '../context/EcoRewardsContext';
-import { bookingApi } from '../services/api';
+import {request} from '../services/api';
+import {reserve} from '../services/reserve';
+import {todayIndia} from '../services/travelDate';
+const linkedOffers=[
+  {
+    "id": "taj-palace",
+    "name": "Taj Palace, Delhi",
+    "pricePerPerson": 8500,
+    "ecoPoints": 0,
+    "description": "One night, up to two guests per room.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  },
+  {
+    "id": "jaipur-haveli",
+    "name": "Samode Haveli, Jaipur",
+    "pricePerPerson": 6200,
+    "ecoPoints": 0,
+    "description": "One night, up to two guests per room.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  },
+  {
+    "id": "goa-villa",
+    "name": "Assagao Quiet Villa, Goa",
+    "pricePerPerson": 4500,
+    "ecoPoints": 0,
+    "description": "One night, up to two guests per room.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  },
+  {
+    "id": "delhi-agra",
+    "name": "Delhi ⇄ Agra day trip",
+    "pricePerPerson": 2999,
+    "ecoPoints": 0,
+    "description": "Request this itinerary for the selected date.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  },
+  {
+    "id": "jaipur-run",
+    "name": "Jaipur weekend run",
+    "pricePerPerson": 6499,
+    "ecoPoints": 0,
+    "description": "Request this itinerary for the selected date.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  },
+  {
+    "id": "goa-easy",
+    "name": "Goa fly + drive",
+    "pricePerPerson": 9999,
+    "ecoPoints": 0,
+    "description": "Request this itinerary for the selected date.",
+    "perks": [
+      "Subject to availability",
+      "Operator confirmation required"
+    ]
+  }
+];
 import { 
   getRazorpayKey, 
   setCustomRazorpayKey, 
@@ -101,7 +171,12 @@ export const Booking: React.FC = () => {
   const [searchParams] = useSearchParams();
 
   // Selected package
-  const [selectedPkgId, setSelectedPkgId] = useState<string>('guided-day');
+  const offer=linkedOffers.find(s=>s.name===searchParams.get('destination'))
+  const packages: PackageOption[]=offer?[offer,...PACKAGES]:PACKAGES
+  const [selectedPkgId, setSelectedPkgId] = useState<string>(offer?.id||'guided-day');
+  const [online,setOnline]=useState<string[]>([])
+  useEffect(()=>{request('/bookings/options').then(data=>setOnline(data.online)).catch(()=>setOnline([]))},[])
+  const canPay=online.includes(selectedPkgId);
   
   // Traveler details form
   const [destination, setDestination] = useState<string>(
@@ -160,8 +235,8 @@ export const Booking: React.FC = () => {
       errs.phone = 'Please enter a valid 10-digit mobile number';
     }
 
-    if (!travelDate) {
-      errs.travelDate = 'Please select your travel date';
+    if (!travelDate || travelDate<todayIndia()) {
+      errs.travelDate = 'Choose today or a future date';
     }
 
     setErrors(errs);
@@ -174,8 +249,8 @@ export const Booking: React.FC = () => {
   };
 
   // Price Calculations
-  const activePackage = PACKAGES.find(p => p.id === selectedPkgId) || PACKAGES[1];
-  const basePrice = activePackage.pricePerPerson * guestCount;
+  const activePackage = packages.find(p => p.id === selectedPkgId) || PACKAGES[1];
+  const basePrice = activePackage.pricePerPerson * (offer && selectedPkgId===offer.id && searchParams.get('category')==='stay'?Math.ceil(guestCount/2):guestCount);
   const guideAddonPrice = addDedicatedGuide ? 800 : 0;
   const subtotal = basePrice + guideAddonPrice;
   const taxesGst = Math.round(subtotal * 0.05); // 5% GST
@@ -198,75 +273,16 @@ export const Booking: React.FC = () => {
     setIsProcessing(true);
     setPaymentError('');
 
-    await launchRazorpayCheckout({
-      amount: grandTotal,
-      packageName: activePackage.name,
-      destination: destination,
-      userName: fullName,
-      userEmail: email,
-      userPhone: `${countryCode}${phone}`,
-      onSuccess: async (paymentId, orderId) => {
-        await finalizeBooking(paymentId);
-      },
-      onFailure: (errorMsg) => {
-        setIsProcessing(false);
-        setPaymentError(errorMsg || 'Payment did not go through. Please try another card or UPI method.');
-        setTimeout(() => {
-          const banner = document.getElementById('booking-payment-error-banner');
-          if (banner) banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 100);
-      },
-      onDismiss: () => {
-        setIsProcessing(false);
-        setPaymentError('Payment window was dismissed. You can review your details and try again anytime.');
-        setTimeout(() => {
-          const banner = document.getElementById('booking-payment-error-banner');
-          if (banner) banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 100);
-      }
-    });
-  };
-
-  const finalizeBooking = async (transactionId: string) => {
-    const bookingCode = `DS-BK-${Math.floor(10000 + Math.random() * 90000)}`;
-
-    const bookingPayload = {
-      destination,
-      checkIn: travelDate,
-      checkOut: travelDate,
-      guests: guestCount,
-      roomType: activePackage.name,
-      contactName: fullName,
-      contactEmail: email,
-      contactPhone: `${countryCode} ${phone}`,
-      specialRequests: `${specialRequests} ${addDedicatedGuide ? `[Dedicated Guide in ${guideLanguage}]` : ''}`,
-      totalAmount: grandTotal,
-      transactionId: transactionId,
-      bookingCode: bookingCode,
-      createdAt: new Date().toISOString()
-    };
-
     try {
-      await bookingApi.create(bookingPayload);
-    } catch (e) {
-      console.warn('API sync warning, cached locally:', e);
-    }
-
-    // Award Eco Points upfront on successful booking!
-    const earnedPts = activePackage.ecoPoints * guestCount;
-    earnPoints(earnedPts, `Booked ${activePackage.name} (${guestCount} travelers)`, 'stay', earnedPts * 0.4);
-
-    try {
-      const existing = JSON.parse(localStorage.getItem('darshana_my_trips') || '[]');
-      existing.unshift(bookingPayload);
-      localStorage.setItem('darshana_my_trips', JSON.stringify(existing));
-    } catch {
-      // Ignored
-    }
-
-    setBookingSuccessData(bookingPayload);
-    setIsProcessing(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      const row=await reserve({
+        product:activePackage.id,guests:guestCount,date:travelDate,destination,expectedTotal:grandTotal,
+        contact:{name:fullName,email,phone:countryCode+phone},pay:canPay,addons:{guide:addDedicatedGuide},
+        notes:[specialRequests,addDedicatedGuide?'Dedicated guide in '+guideLanguage:''].filter(Boolean).join(' · ')
+      })
+      setBookingSuccessData({...row,contactName:row.contact.name,contactEmail:row.contact.email,bookingCode:row.bookingId,roomType:row.label,checkIn:row.date,totalAmount:row.totalPrice,transactionId:row.paymentId})
+      window.scrollTo({top:0,behavior:'smooth'})
+    } catch(error){setPaymentError(error.message);window.scrollTo(0,0)}
+    finally{setIsProcessing(false)}
   };
 
   const handleSaveRzpKey = (e: React.FormEvent) => {
@@ -293,10 +309,10 @@ export const Booking: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Razorpay Payment & Reservation Confirmed</span>
-              <h1 className="text-2xl sm:text-4xl font-serif font-extrabold text-slate-900">Your Journey is Booked!</h1>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">{bookingSuccessData.transactionId?'Payment verified':'Awaiting operator confirmation'}</span>
+              <h1 className="text-2xl sm:text-4xl font-serif font-extrabold text-slate-900">{bookingSuccessData.transactionId?'Booking confirmed':'Request received'}</h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                Thank you, <strong>{bookingSuccessData.contactName}</strong>. A confirmation voucher has been dispatched to <strong>{bookingSuccessData.contactEmail}</strong>.
+                Thank you, <strong>{bookingSuccessData.contactName}</strong>. Check My Trips for the status of this booking.
               </p>
             </div>
 
@@ -317,7 +333,7 @@ export const Booking: React.FC = () => {
                 className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 p-2 rounded-xl hover:bg-stone-50 transition cursor-pointer"
               >
                 <Printer size={14} />
-                <span>Print Voucher</span>
+                <span>Print Summary</span>
               </button>
             </div>
 
@@ -345,11 +361,11 @@ export const Booking: React.FC = () => {
 
             <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-center justify-between">
               <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-800 block">Total Amount Paid</span>
+                <span className="text-[10px] uppercase font-bold text-emerald-800 block">{bookingSuccessData.transactionId?'Total Amount Paid':'Estimated total'}</span>
                 <span className="text-xl font-extrabold text-emerald-950">₹{bookingSuccessData.totalAmount}</span>
               </div>
               <div className="text-right text-[11px] text-emerald-800 font-medium">
-                <span>Verified via Razorpay</span>
+                <span>{bookingSuccessData.transactionId?'Verified via Razorpay':'No payment taken'}</span>
                 <p className="font-mono text-[10px] text-emerald-700">{bookingSuccessData.transactionId}</p>
               </div>
             </div>
@@ -495,7 +511,7 @@ export const Booking: React.FC = () => {
 
               <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-full text-xs font-bold shrink-0">
                 <ShieldCheck size={14} className="text-emerald-600" />
-                <span>100% Guaranteed</span>
+                <span>Subject to availability</span>
               </div>
             </div>
           </div>
@@ -514,7 +530,7 @@ export const Booking: React.FC = () => {
             <div className="w-6 h-0.5 bg-stone-200 shrink-0" />
             <span className="flex items-center gap-1.5 text-slate-400 shrink-0">
               <span className="w-5 h-5 rounded-full bg-stone-200 text-slate-600 flex items-center justify-center text-[10px]">3</span>
-              <span>Razorpay Checkout</span>
+              <span>{canPay?'Razorpay Checkout':'Request booking'}</span>
             </span>
           </div>
 
@@ -571,13 +587,13 @@ export const Booking: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-stretch">
-                {PACKAGES.map((pkg) => {
+                {packages.map((pkg) => {
                   const isSelected = selectedPkgId === pkg.id;
                   
                   return (
                     <div
                       key={pkg.id}
-                      onClick={() => setSelectedPkgId(pkg.id)}
+                      onClick={() => {setSelectedPkgId(pkg.id);if(offer?.id===pkg.id)setDestination(offer.name)}}
                       className={`relative rounded-2xl p-4 border-2 transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
                           ? 'border-orange-600 bg-orange-50/40 ring-2 ring-orange-500/20 shadow-xs'
@@ -662,10 +678,10 @@ export const Booking: React.FC = () => {
                   </label>
                   <select
                     value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
+                    onChange={(e) => {setDestination(e.target.value);if(offer && selectedPkgId===offer.id)setSelectedPkgId('guided-day')}}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-600"
                   >
-                    {DESTINATIONS.map((d) => (
+                    {[...new Set([searchParams.get('destination'),searchParams.get('city'),...DESTINATIONS].filter(Boolean))].map((d) => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
@@ -679,7 +695,7 @@ export const Booking: React.FC = () => {
                   <input
                     type="date"
                     required
-                    value={travelDate}
+                    value={travelDate} min={todayIndia()}
                     onChange={(e) => setTravelDate(e.target.value)}
                     onBlur={() => handleBlur('travelDate')}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs text-slate-900 font-medium focus:outline-none focus:border-orange-600"
@@ -735,7 +751,7 @@ export const Booking: React.FC = () => {
                 {/* Email */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Email Address (for instant voucher) *
+                    Email Address (for booking updates) *
                   </label>
                   <input
                     type="email"
@@ -916,7 +932,7 @@ export const Booking: React.FC = () => {
                 ) : (
                   <>
                     <Lock size={15} />
-                    <span>Proceed to Pay • ₹{grandTotal}</span>
+                    <span>{canPay?'Proceed to Pay':'Request booking'} • ₹{grandTotal}</span>
                   </>
                 )}
               </button>
@@ -926,7 +942,7 @@ export const Booking: React.FC = () => {
                 <div className="flex items-center justify-between text-emerald-800 font-semibold">
                   <div className="flex items-center gap-1.5">
                     <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
-                    <span>100% Safe via Razorpay</span>
+                    <span>{canPay?'Secure Razorpay checkout':'No charge until confirmed'}</span>
                   </div>
                   <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
                     {currentRzpKey ? 'LIVE/TEST KEY' : 'DEMO MODE'}
@@ -942,9 +958,9 @@ export const Booking: React.FC = () => {
 
             {/* Free Cancellation Notice */}
             <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-1">
-              <span className="font-bold block">Free Cancellation Policy</span>
+              <span className="font-bold block">Cancellation policy</span>
               <p className="text-[11px] text-amber-800 leading-relaxed">
-                Full 100% refund on cancellations requested up to 24 hours before your tour date.
+                Cancel requests in My Bookings. Paid cancellations require refund review.
               </p>
             </div>
 
@@ -968,7 +984,7 @@ export const Booking: React.FC = () => {
           className="px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
         >
           <Lock size={13} />
-          <span>{isProcessing ? 'Processing...' : 'Proceed to Pay'}</span>
+          <span>{isProcessing ? 'Processing...' : canPay?'Proceed to Pay':'Request booking'}</span>
         </button>
       </div>
 

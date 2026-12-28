@@ -6,6 +6,7 @@ import { bookingApi } from '../services/api';
 
 const MyBookings = () => {
   const { isAuthenticated, user } = useAuth();
+  const [details,setDetails]=useState('');
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -117,7 +118,7 @@ const MyBookings = () => {
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Total Price</p>
-                      <p className="text-2xl font-bold text-teal-600">₹{booking.totalPrice.toLocaleString()}</p>
+                      <p className="text-2xl font-bold text-teal-600">{booking.totalPrice?'₹'+booking.totalPrice.toLocaleString():'Awaiting quote'}</p>
                     </div>
                   </div>
 
@@ -139,19 +140,20 @@ const MyBookings = () => {
                     </div>
                   )}
 
+                  {details===booking.bookingId&&<div className="text-sm text-slate-600">{booking.label} · {booking.destination}<br/>{booking.supplierRef && 'Reference '+booking.supplierRef}{booking.paymentId?' · Payment '+booking.paymentId:' · No online payment'}{booking.bookingStatus==='requested'&&' · Awaiting operator approval'}</div>}
                   <div className="flex gap-3 mt-6">
-                    <button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-semibold transition-colors">
+                    <button onClick={()=>setDetails(details===booking.bookingId?'':booking.bookingId)} className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-semibold transition-colors">
                       View Details
                     </button>
                     {booking.bookingStatus === 'confirmed' && (
                       <button
-                        onClick={() => window.print()}
+                        onClick={() => {setDetails(booking.bookingId);window.setTimeout(()=>window.print(),100)}}
                         className="flex-1 border border-blue-600 text-blue-600 hover:bg-blue-50 py-2 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                       >
                         <Download size={18} /> Ticket
                       </button>
                     )}
-                    {booking.bookingStatus !== 'cancelled' && (
+                    {['confirmed','requested','awaiting_payment'].includes(booking.bookingStatus) && (
                       <button
                         onClick={() => handleCancelBooking(booking.bookingId)}
                         className="flex-1 border border-red-600 text-red-600 hover:bg-red-50 py-2 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"

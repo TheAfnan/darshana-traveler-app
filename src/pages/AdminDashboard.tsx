@@ -1,3 +1,4 @@
+import {request} from '../services/api'
 import {motion} from 'framer-motion';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -30,6 +31,17 @@ import {
 } from '../api/guides';
 
 export const AdminDashboard: React.FC = () => {
+  const [orders,setOrders]=useState<any[]>([])
+  const refreshOrders=()=>request('/admin/bookings').then(setOrders).catch(error=>setActionNotice(error.message))
+  const decide=async(row:any,approve:boolean)=>{
+    const supplierRef=approve?prompt('Enter the reference from the provider to confirm availability.'):null
+    if(approve&&!supplierRef)return
+    const totalPrice=approve&&!row.totalPrice?Number(prompt('Confirmed price in INR')):row.totalPrice
+    if(!approve&&!confirm('Decline this request?'))return
+    try{await request('/admin/bookings/'+row.bookingId,'PUT',{approve,supplierRef,totalPrice});await refreshOrders()}
+    catch(err){setActionNotice(err.message)}
+  }
+  useEffect(()=>{void refreshOrders()},[])
   const [activeTab, setActiveTab] = useState<'guides' | 'overview' | 'bookings'>('guides');
   const [pendingGuides, setPendingGuides] = useState<Guide[]>([]);
   const [approvedGuides, setApprovedGuides] = useState<Guide[]>([]);
@@ -161,6 +173,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
+        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.specialRequests}</p>{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
         {/* Main Guide Approvals Console */}
         <div className="space-y-6">
 

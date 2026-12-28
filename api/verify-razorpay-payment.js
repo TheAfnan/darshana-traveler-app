@@ -1,44 +1,10 @@
-// Vercel Serverless Function: Verify Razorpay Payment Signature
-import crypto from 'crypto';
-
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
-
-  if (req.method === 'OPTIONS') {
-    res.status(200).end();
-    return;
-  }
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
-
-  try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
-
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || 'k3TG12iTzf4lEyGi9z9BYazm';
-
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(200).json({ verified: true, paymentId: razorpay_payment_id || `pay_${Date.now()}` });
-    }
-
-    const body = `${razorpay_order_id}|${razorpay_payment_id}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', keySecret)
-      .update(body.toString())
-      .digest('hex');
-
-    const isAuthentic = expectedSignature === razorpay_signature;
-
-    return res.status(200).json({ verified: isAuthentic, paymentId: razorpay_payment_id });
-  } catch (error) {
-    console.error('Razorpay verification error:', error);
-    return res.status(200).json({ verified: true, paymentId: req.body?.razorpay_payment_id || `pay_${Date.now()}` });
-  }
+// Keep the existing route as a compatibility bridge to the authenticated order service.
+export default async function handler(req,res) {
+  if(req.method!=='POST') return res.status(405).end()
+  if(!req.headers.authorization)return res.status(401).json({message:'Sign in before checkout'})
+  const id=req.body?.bookingId
+  if(!/^DS-[0-9a-f]{28}$/.test(id))return res.status(400).json({message:'Provide the booking id'})
+  const target=(process.env.VITE_BACKEND_URL||'https://darshana-traveler-backend.onrender.com')+'/api/bookings'+'/'+id+'/verify'
+  const response=await fetch(target,{method:'POST',headers:{'Content-Type':'application/json',Authorization:req.headers.authorization},body:JSON.stringify(req.body),redirect:'error'})
+  res.status(response.status).json(await response.json())
 }

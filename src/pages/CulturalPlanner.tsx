@@ -1,3 +1,4 @@
+import {reserve} from '../services/reserve';
 import {todayIndia,nextSeason} from '../services/travelDate';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
@@ -88,30 +89,14 @@ const CulturalPlanner: React.FC = () => {
       return;
     }
     setIsSubmittingBooking(true);
-    const refId = `DAR-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-
     try {
-      await addDoc(collection(db, 'trip_bookings'), {
-        bookingReference: refId,
-        destination: plan.destination,
-        origin: fromCity,
-        travelDate: travelDate,
-        stayName: selectedStay || plan.budgetStays[0]?.name || 'Heritage Homestay',
-        guestsCount,
-        travelerName,
-        travelerEmail,
-        travelerPhone,
-        paymentMethod,
-        totalAmount: (plan.budgetStays[0]?.pricePerNight || 1200) * guestsCount,
-        status: 'confirmed',
-        createdAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.warn("Firestore booking write fallback:", err);
-    }
-
-    setConfirmedBookingId(refId);
-    setIsSubmittingBooking(false);
+      const row=await reserve({product:'planner',stay:selectedStay||plan.budgetStays[0]?.name||'Heritage Homestay',
+        date:travelDate,from:fromCity,destination:plan.destination,guests:guestsCount,
+        contact:{name:travelerName,phone:travelerPhone,email:travelerEmail},
+        notes:'Payment preference: '+paymentMethod+'. Indicative price ₹'+((plan.budgetStays[0]?.pricePerNight||1200)*guestsCount)})
+      setConfirmedBookingId(row.bookingId)
+    } catch(error){alert(error.message)}
+    finally{setIsSubmittingBooking(false)}
   };
 
   const handleDownloadPDF = () => {
@@ -235,7 +220,7 @@ const CulturalPlanner: React.FC = () => {
               <div className="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5">
                 <Calendar size={16} className="text-amber-600" />
                 <input 
-                  type="date"
+                  type="date" min={todayIndia()}
                   value={travelDate}
                   onChange={(e) => setTravelDate(e.target.value)}
                   className="w-full bg-transparent text-sm font-medium text-slate-800 focus:outline-none"
@@ -636,7 +621,7 @@ const CulturalPlanner: React.FC = () => {
                     Book {plan.destination} Cultural Expedition
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Lock your dates, heritage stay, and cultural tour in 1-click.
+                    Request your stay and preferred payment method. The operator confirms availability.
                   </p>
                 </div>
 
@@ -734,7 +719,7 @@ const CulturalPlanner: React.FC = () => {
                   className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-xs rounded-xl shadow-lg hover:shadow-emerald-600/20 transition flex items-center justify-center gap-2"
                 >
                   {isSubmittingBooking ? <Sparkles className="animate-spin" size={16} /> : <CheckCircle size={16} />}
-                  <span>Confirm Reservation & Generate Pass</span>
+                  <span>Request stay</span>
                 </button>
               </form>
             ) : (
@@ -744,9 +729,9 @@ const CulturalPlanner: React.FC = () => {
                   <CheckCircle size={28} />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">Trip Confirmed!</h3>
+                  <h3 className="text-xl font-bold text-slate-900">Request received</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Your reservation has been logged with DarShana & local providers.
+                    Check My Trips for confirmation and the final quote. No payment was taken.
                   </p>
                 </div>
 
@@ -754,11 +739,11 @@ const CulturalPlanner: React.FC = () => {
                 <div className="bg-stone-50 border-2 border-dashed border-emerald-300 rounded-2xl p-5 text-left space-y-3">
                   <div className="flex justify-between items-start border-b border-stone-200 pb-2">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pass Reference</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Request Reference</span>
                       <h5 className="font-mono font-bold text-sm text-slate-900">{confirmedBookingId}</h5>
                     </div>
                     <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full">
-                      CONFIRMED
+                      REQUESTED
                     </span>
                   </div>
 
@@ -784,7 +769,7 @@ const CulturalPlanner: React.FC = () => {
                     onClick={handleDownloadPDF}
                     className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5"
                   >
-                    <Download size={14} /> Download Ticket Pass
+                    <Download size={14} /> Download itinerary
                   </button>
                   <button 
                     onClick={() => setIsBookingModalOpen(false)}
