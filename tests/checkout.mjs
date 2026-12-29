@@ -51,12 +51,12 @@ await page.route('**/*',async route=>{
       problem='Unexpected checkout submission';return route.abort()
     }
     requestBody=body
-    authorization=req.headers().authorization
+    authorization=await req.headerValue('authorization')
     if(live){
-      const response=await route.fetch()
-      const data=await response.json()
-      if(response.ok()&&data.contact?.name===marker)id=data.bookingId
-      return route.fulfill({response})
+      if(!/^Bearer guest_[a-f0-9-]{36}$/.test(authorization||'')){
+        problem='Expected an isolated guest session';return route.abort()
+      }
+      return route.continue()
     }
     id='DS-fixture'
     fixture={...body,orderId:'order_test',label:'Guided Cultural Day Tour',totalPrice:3360,bookingId:id,
@@ -78,9 +78,10 @@ await page.route('**/*',async route=>{
   return route.fulfill({json,headers:{'Access-Control-Allow-Origin':origin}})
 })
 async function own(path,body){
-  const res=await page.request.fetch(api+path,{method:body?'POST':'GET',headers:{Authorization:authorization,Origin:origin},
-    data:body,timeout:40000})
-  assert.equal(res.status(),200,'Booking API '+res.status())
+  const res=await fetch(api+path,{method:body?'POST':'GET',redirect:'error',
+    headers:{Authorization:authorization,Origin:origin,'Content-Type':'application/json'},
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(40000)})
+  assert.equal(res.status,200,'Booking API '+res.status)
   return res.json()
 }
 try{
@@ -93,7 +94,11 @@ try{
   await page.locator('main button:visible').filter({hasText:live?/Request booking.*3360/:/Test Razorpay.*3360/}).first().click()
   if(live){
     await page.getByText('No payment taken',{exact:true}).waitFor()
-    assert.ok(id&&authorization&&requestBody)
+    assert.ok(authorization&&requestBody)
+    const {data}=await own('/bookings/my-bookings')
+    assert.equal(data.length,1)
+    assert.equal(data[0].contact.name,marker)
+    id=data[0].bookingId
     const row=await own('/bookings/'+id)
     assert.equal(row.bookingStatus,'requested')
     assert.equal(row.totalPrice,3360)
