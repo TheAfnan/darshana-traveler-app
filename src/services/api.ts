@@ -63,9 +63,9 @@ export const userApi = {
 // Trip APIs
 export const tripApi = {
   getMyTrips: () => apiClient.get('/trips/my-trips'),
-  bookTrip: (data: any) => apiClient.post('/trips/book', data),
+  bookTrip: (data: any) => apiClient.post('/bookings', data),
   getTripDetails: (tripId: string) => apiClient.get(`/trips/${tripId}`),
-  cancelTrip: (tripId: string) => apiClient.put(`/trips/${tripId}/cancel`),
+  cancelTrip: (tripId: string) => apiClient.post(`/bookings/${tripId}/cancel`,{}),
 };
 
 // Festival APIs
@@ -126,7 +126,7 @@ export const bookingApi = {
     apiClient.post(`/bookings/${id}/cancel`, { reason }),
   getStats: () => apiClient.get('/bookings/stats'),
   processPayment: (bookingId: string, paymentData: any) =>
-    apiClient.post(`/bookings/${bookingId}/payment`, paymentData),
+    apiClient.post(`/bookings/${bookingId}/verify`, paymentData),
   shareTrip: (bookingId: string) => apiClient.post(`/bookings/${bookingId}/share`),
   getSharedTrip: (slug: string) => apiClient.get(`/bookings/shared/${slug}`),
   uploadDocuments: (bookingId: string, formData: FormData) => {

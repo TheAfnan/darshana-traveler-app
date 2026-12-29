@@ -1,3 +1,5 @@
+import {checkPaymentStatus,resumeCheckout} from '../services/razorpay'
+import {todayIndia} from '../services/travelDate'
 import {Conversation} from '../components/Guide/Conversation'
 import {useTranslation} from 'react-i18next'
 import { useEffect, useState } from 'react';
@@ -15,6 +17,8 @@ const MyBookings = () => {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [busy,setBusy]=useState('')
+  const replaceRow=(row:any)=>setBookings(prev=>prev.map(b=>b.bookingId===row.bookingId?row:b))
   const [error, setError] = useState('');
   useEffect(()=>{
     if(!isLoading&&params.get('id'))document.getElementById('booking-'+params.get('id'))?.scrollIntoView({block:'center'})
@@ -28,12 +32,20 @@ const MyBookings = () => {
 
     let active=true
     const fetchBookings = async () => {
+      setError('')
+      setBookings([])
       setIsLoading(true);
       const response = await bookingApi.getMyBookings();
       if(!active)return
       if (response.success && response.data) {
         const bookingsData = (response.data as any).data || [];
         setBookings(bookingsData);
+        // Recover recent captures even if the original checkout window closed.
+        for(const row of bookingsData.filter(b=>b.orderId&&!b.paymentId&&b.bookingStatus==='awaiting_payment').slice(0,3)){
+          void checkPaymentStatus(row.bookingId).then(updated=>{
+            if(active&&updated.paymentId)replaceRow(updated)
+          }).catch(()=>{})
+        }
       } else {
         setError((response as any).error || 'Failed to fetch bookings');
       }
@@ -44,16 +56,29 @@ const MyBookings = () => {
     return ()=>{active=false}
   }, [isAuthenticated, user?.id,navigate]);
 
-  const handleCancelBooking = async (bookingId: string) => {
-    if (!confirm('Are you sure you want to cancel this booking?')) return;
+  const handleCancelBooking = async (booking:any) => {
+    if (busy||!confirm(booking.paymentId?'Request cancellation and refund review? Refunds are not immediate.':'Are you sure you want to cancel this booking?'))return
+    setBusy(booking.bookingId)
+    setError('')
+    try{
+      const response=await bookingApi.cancel(booking.bookingId,'User requested cancellation')
+      if(response.success)replaceRow(response.data)
+      else setError(response.error||'Failed to cancel booking')
+    }finally{setBusy('')}
+  }
 
-    const response = await bookingApi.cancel(bookingId, 'User requested cancellation');
-    if (response.success) {
-      setBookings(bookings.map(b => b.bookingId === bookingId ? response.data : b));
-    } else {
-      setError(response.error || 'Failed to cancel booking');
-    }
-  };
+  const handlePayment=async(booking:any)=>{
+    if(busy)return
+    setBusy(booking.bookingId)
+    setError('')
+    try{
+      const row=booking.bookingStatus==='awaiting_payment'?
+        await resumeCheckout(booking.bookingId):await checkPaymentStatus(booking.bookingId)
+      replaceRow(row)
+      if(!row.paymentId)setError('No captured payment found for '+row.bookingId+'.')
+    }catch(err){setError(err.message)}
+    finally{setBusy('')}
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-12 px-4">
@@ -107,7 +132,7 @@ const MyBookings = () => {
                             : 'bg-yellow-100 text-yellow-800'
                         }`}
                       >
-                        {booking.bookingStatus.toUpperCase()}
+                        {booking.bookingStatus.replace(/_/g,' ').toUpperCase()}
                       </span>
                     </div>
                   </div>
@@ -138,7 +163,7 @@ const MyBookings = () => {
                     <div className="space-y-2">
                       {booking.passengers.map((passenger: any, idx: number) => (
                         <div key={idx} className="text-sm text-gray-600">
-                          {passenger.name} ({passenger.email}) - {passenger.phone}
+                          {passenger.name}{passenger.email&&' ('+passenger.email+')'}{passenger.phone&&' - '+passenger.phone}
                         </div>
                       ))}
                     </div>
@@ -151,7 +176,18 @@ const MyBookings = () => {
                     </div>
                   )}
 
-                  {details===booking.bookingId&&<div className="text-sm text-slate-600">{booking.label} · {booking.destination}<br/>{booking.supplierRef && 'Reference '+booking.supplierRef}{booking.paymentId?' · Payment '+booking.paymentId:' · No online payment'}{booking.bookingStatus==='requested'&&' · Awaiting operator approval'}</div>}
+                  {details===booking.bookingId&&<div className="text-sm text-slate-600">
+                    {booking.label} · {booking.destination}<br/>
+                    {booking.supplierRef && 'Reference '+booking.supplierRef+' · '}
+                    {booking.paymentMode==='test'&&'Test mode only. No reservation made. '}
+                    {booking.paymentId?'Payment '+booking.paymentId:
+                      booking.bookingStatus==='awaiting_payment'||booking.orderId?
+                      <button type="button" disabled={!!busy} className="text-teal-700 underline" onClick={()=>handlePayment(booking)}>
+                        {busy===booking.bookingId?'Checking...':booking.bookingStatus==='awaiting_payment'?'Resume Razorpay checkout':'Check payment status'}
+                      </button>:'No online payment'}
+                    {booking.bookingStatus==='requested'&&' · Awaiting operator approval'}
+                    {booking.bookingStatus==='refund_requested'&&' · Refund review pending'}
+                  </div>}
                   {booking.guideId&&!booking.guideId.startsWith('guide-')&&['requested','confirmed','completed'].includes(booking.bookingStatus)&&<Conversation id={booking.bookingId} closed={booking.bookingStatus==='completed'}/>}
                   <div className="flex flex-wrap gap-3 mt-6 print:hidden">
                     <button onClick={()=>setDetails(details===booking.bookingId?'':booking.bookingId)} className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-semibold transition-colors">
@@ -165,9 +201,9 @@ const MyBookings = () => {
                         <Download size={18} /> Ticket
                       </button>
                     )}
-                    {['confirmed','requested','awaiting_payment'].includes(booking.bookingStatus) && (
+                    {['confirmed','requested','awaiting_payment'].includes(booking.bookingStatus) && booking.date>=todayIndia() && (
                       <button
-                        onClick={() => handleCancelBooking(booking.bookingId)}
+                        disabled={!!busy} onClick={() => handleCancelBooking(booking)}
                         className="flex-1 border border-red-600 text-red-600 hover:bg-red-50 py-2 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                       >
                         <X size={18} /> Cancel

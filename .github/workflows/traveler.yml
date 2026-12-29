@@ -31,3 +31,6 @@ jobs:
       - run: node tests/trip-vision.mjs
         env:
           BROWSER_CHANNEL: chrome
+      - run: node tests/checkout.mjs
+        env:
+          BROWSER_CHANNEL: chrome

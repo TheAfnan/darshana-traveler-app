@@ -37,6 +37,9 @@ const MyTrips: React.FC = () => {
 
     let active=true
     const fetchTrips = async () => {
+      setError('')
+      setUpcomingTrips([])
+      setPastTrips([])
       setIsLoading(true);
       const response = await tripApi.getMyTrips();
       if(!active)return
@@ -147,7 +150,7 @@ const MyTrips: React.FC = () => {
                         : 'bg-gray-100 text-gray-800'
                     }`}
                   >
-                    {trip.status.toUpperCase()}
+                    {trip.status.replace(/_/g,' ').toUpperCase()}
                   </span>
                 </div>
 

@@ -30,7 +30,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useEcoRewards } from '../context/EcoRewardsContext';
-import {request} from '../services/api';
 import {reserve} from '../services/reserve';
 import {todayIndia} from '../services/travelDate';
 const linkedOffers=[
@@ -104,7 +103,7 @@ const linkedOffers=[
 import { 
   getRazorpayKey, 
   setCustomRazorpayKey, 
-  launchRazorpayCheckout 
+  useCheckoutOptions
 } from '../services/razorpay';
 
 interface PackageOption {
@@ -174,11 +173,9 @@ export const Booking: React.FC = () => {
   const offer=linkedOffers.find(s=>s.name===searchParams.get('destination'))
   const packages: PackageOption[]=offer?[offer,...PACKAGES]:PACKAGES
   const [selectedPkgId, setSelectedPkgId] = useState<string>(offer?.id||'guided-day');
-  const [online,setOnline]=useState<string[]>([])
-  const [serverKey,setServerKey]=useState('')
-  useEffect(()=>{request('/bookings/options').then(data=>{setServerKey(data.key);setOnline(data.online)}).catch(()=>setOnline([]))},[])
-  const canPay=online.includes(selectedPkgId);
-  
+  const {online,key:serverKey,ready}=useCheckoutOptions()
+  const canPay=online.includes(selectedPkgId)
+  const testMode=canPay&&serverKey.startsWith('rzp_test_')
   // Traveler details form
   const [destination, setDestination] = useState<string>(
     searchParams.get('destination') || searchParams.get('city') || 'Lucknow, Uttar Pradesh'
@@ -187,7 +184,7 @@ export const Booking: React.FC = () => {
     searchParams.get('date') || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
   );
   const [guestCount, setGuestCount] = useState<number>(
-    parseInt(searchParams.get('guests') || '2') || 2
+    Math.max(1,Math.min(20,parseInt(searchParams.get('guests') || '2') || 2))
   );
   const [fullName, setFullName] = useState<string>(user?.name || '');
   const [email, setEmail] = useState<string>(user?.email || '');
@@ -232,8 +229,8 @@ export const Booking: React.FC = () => {
     const cleanPhone = phone.replace(/\D/g, '');
     if (!phone.trim()) {
       errs.phone = 'Please enter your contact number';
-    } else if (cleanPhone.length < 10) {
-      errs.phone = 'Please enter a valid 10-digit mobile number';
+    } else if (!/^[+()0-9 -]+$/.test(phone)||cleanPhone.length < 7 || (countryCode==='+91'&&cleanPhone.length!==10) || cleanPhone.length+countryCode.length-1>15) {
+      errs.phone = 'Please enter a valid mobile number for this country';
     }
 
     if (!travelDate || travelDate<todayIndia()) {
@@ -259,6 +256,7 @@ export const Booking: React.FC = () => {
 
   // Main Checkout Flow
   const handleProceedToPay = async () => {
+    if(!ready||isProcessing)return
     setTouched({
       fullName: true,
       email: true,
@@ -277,10 +275,9 @@ export const Booking: React.FC = () => {
     try {
       const row=await reserve({
         product:activePackage.id,guests:guestCount,date:travelDate,destination,expectedTotal:grandTotal,
-        contact:{name:fullName,email,phone:countryCode+phone},pay:canPay,addons:{guide:addDedicatedGuide},
+        contact:{name:fullName,email,phone:countryCode+phone.replace(/\D/g,'')},pay:canPay,addons:{guide:addDedicatedGuide},
         notes:[specialRequests,addDedicatedGuide?'Dedicated guide in '+guideLanguage:''].filter(Boolean).join(' · ')
-      })
-      if(!user)loginAsGuest()
+      },user?undefined:loginAsGuest)
       setBookingSuccessData({...row,contactName:row.contact.name,contactEmail:row.contact.email,bookingCode:row.bookingId,roomType:row.label,checkIn:row.date,totalAmount:row.totalPrice,transactionId:row.paymentId})
       window.scrollTo({top:0,behavior:'smooth'})
     } catch(error){setPaymentError(error.message);window.scrollTo(0,0)}
@@ -315,8 +312,8 @@ export const Booking: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">{bookingSuccessData.transactionId?'Payment verified':'Awaiting operator confirmation'}</span>
-              <h1 className="text-2xl sm:text-4xl font-serif font-extrabold text-slate-900">{bookingSuccessData.transactionId?'Booking confirmed':'Request received'}</h1>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">{bookingSuccessData.bookingStatus==='test_paid'?'Test payment only':bookingSuccessData.transactionId?'Payment verified':'Awaiting operator confirmation'}</span>
+              <h1 className="text-2xl sm:text-4xl font-serif font-extrabold text-slate-900">{bookingSuccessData.bookingStatus==='test_paid'?'Test completed. No reservation made.':bookingSuccessData.transactionId?'Booking confirmed':'Request received'}</h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
                 Thank you, <strong>{bookingSuccessData.contactName}</strong>. Check <Link to="/my-bookings" className="underline">My Bookings</Link> for updates. {user?.id?.startsWith('guest_')&&'Guest access is tied to this browser until you sign out.'}
               </p>
@@ -367,11 +364,11 @@ export const Booking: React.FC = () => {
 
             <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex items-center justify-between">
               <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-800 block">{bookingSuccessData.transactionId?'Total Amount Paid':'Estimated total'}</span>
+                <span className="text-[10px] uppercase font-bold text-emerald-800 block">{bookingSuccessData.bookingStatus==='test_paid'?'Test amount':bookingSuccessData.transactionId?'Total Amount Paid':'Estimated total'}</span>
                 <span className="text-xl font-extrabold text-emerald-950">₹{bookingSuccessData.totalAmount}</span>
               </div>
               <div className="text-right text-[11px] text-emerald-800 font-medium">
-                <span>{bookingSuccessData.transactionId?'Verified via Razorpay':'No payment taken'}</span>
+                <span>{bookingSuccessData.bookingStatus==='test_paid'?'Razorpay test mode':bookingSuccessData.transactionId?'Verified via Razorpay':'No payment taken'}</span>
                 <p className="font-mono text-[10px] text-emerald-700">{bookingSuccessData.transactionId}</p>
               </div>
             </div>
@@ -506,7 +503,7 @@ export const Booking: React.FC = () => {
             <div className="flex items-center gap-2">
               {/* Razorpay Config Pill */}
               <button
-                onClick={() => setShowRzpModal(true)}
+                onClick={() => {setRzpKeyInput(serverKey||getRazorpayKey());setShowRzpModal(true)}}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-slate-700 rounded-full text-xs font-semibold transition cursor-pointer shadow-2xs"
                 title="Configure Razorpay Gateway Key"
               >
@@ -536,7 +533,7 @@ export const Booking: React.FC = () => {
             <div className="w-6 h-0.5 bg-stone-200 shrink-0" />
             <span className="flex items-center gap-1.5 text-slate-400 shrink-0">
               <span className="w-5 h-5 rounded-full bg-stone-200 text-slate-600 flex items-center justify-center text-[10px]">3</span>
-              <span>{canPay?'Razorpay Checkout':'Request booking'}</span>
+              <span>{testMode?'Test checkout':canPay?'Razorpay Checkout':'Request booking'}</span>
             </span>
           </div>
 
@@ -558,7 +555,7 @@ export const Booking: React.FC = () => {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleProceedToPay}
+                onClick={handleProceedToPay} disabled={isProcessing||!ready}
                 className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer"
               >
                 Retry
@@ -599,7 +596,7 @@ export const Booking: React.FC = () => {
                   return (
                     <div
                       key={pkg.id}
-                      onClick={() => {setSelectedPkgId(pkg.id);if(offer?.id===pkg.id)setDestination(offer.name)}}
+                      onClick={() => {setSelectedPkgId(pkg.id);if(offer?.id===pkg.id)setDestination(offer.name);else if(offer?.name===destination)setDestination(DESTINATIONS[0])}}
                       className={`relative rounded-2xl p-4 border-2 transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
                           ? 'border-orange-600 bg-orange-50/40 ring-2 ring-orange-500/20 shadow-xs'
@@ -684,7 +681,7 @@ export const Booking: React.FC = () => {
                   </label>
                   <select
                     value={destination}
-                    onChange={(e) => {setDestination(e.target.value);if(offer && selectedPkgId===offer.id)setSelectedPkgId('guided-day')}}
+                    onChange={(e) => {setDestination(e.target.value);if(offer?.name===e.target.value)setSelectedPkgId(offer.id);else if(offer && selectedPkgId===offer.id)setSelectedPkgId('guided-day')}}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-600"
                   >
                     {[...new Set([searchParams.get('destination'),searchParams.get('city'),...DESTINATIONS].filter(Boolean))].map((d) => (
@@ -927,18 +924,18 @@ export const Booking: React.FC = () => {
               <button
                 type="button"
                 onClick={handleProceedToPay}
-                disabled={isProcessing}
+                disabled={isProcessing||!ready}
                 className="w-full py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold rounded-2xl transition shadow-md shadow-orange-600/20 flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer"
               >
                 {isProcessing ? (
                   <>
                     <RotateCcw size={16} className="animate-spin" />
-                    <span>Launching Razorpay Checkout...</span>
+                    <span>{canPay?'Launching Razorpay Checkout...':'Submitting request...'}</span>
                   </>
                 ) : (
                   <>
                     <Lock size={15} />
-                    <span>{canPay?'Proceed to Pay':'Request booking'} • ₹{grandTotal}</span>
+                    <span>{testMode?'Test Razorpay':canPay?'Proceed to Pay':'Request booking'} • ₹{grandTotal}</span>
                   </>
                 )}
               </button>
@@ -986,11 +983,11 @@ export const Booking: React.FC = () => {
         <button
           type="button"
           onClick={handleProceedToPay}
-          disabled={isProcessing}
+          disabled={isProcessing||!ready}
           className="px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
         >
           <Lock size={13} />
-          <span>{isProcessing ? 'Processing...' : canPay?'Proceed to Pay':'Request booking'}</span>
+          <span>{isProcessing ? 'Processing...' : testMode?'Test Razorpay':canPay?'Proceed to Pay':'Request booking'}</span>
         </button>
       </div>
 

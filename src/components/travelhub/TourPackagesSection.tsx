@@ -1,3 +1,4 @@
+import {useCheckoutOptions} from '../../services/razorpay'
 import {useAuth} from '../../context/AuthContext'
 import { reserve } from '../../services/reserve';
 import { todayIndia } from '../../services/travelDate';
@@ -838,6 +839,10 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   
   // Booking Modal State
   const [bookingPackage, setBookingPackage] = useState<TourPackage | null>(null);
+  const {online,key:merchantKey,ready}=useCheckoutOptions()
+  const canPay=!!bookingPackage&&online.includes(bookingPackage.id)
+  const testMode=canPay&&merchantKey.startsWith('rzp_test_')
+  const [resultStatus,setResultStatus]=useState('')
   const [travelersCount, setTravelersCount] = useState<number>(2);
   const [travelDate, setTravelDate] = useState<string>(todayIndia(new Date(Date.now()+86400000)));
   const [selectedAddons, setSelectedAddons] = useState<{ [key: string]: boolean }>({
@@ -879,6 +884,8 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
   };
 
   const handleOpenBooking = (pkg: TourPackage) => {
+    if(isSubmitting)return
+    setResultStatus('')
     setBookingPackage(pkg);
     setBookingError('');
     setBookingConfirmed(false);
@@ -887,6 +894,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(!ready||isSubmitting)return
     if (!customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
       setBookingError('Please enter your full name, email, and phone number.');
       return;
@@ -895,10 +903,10 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
     setIsSubmitting(true);
     try {
-      const row=await reserve({product:bookingPackage.id,guests:travelersCount,date:travelDate,
+      const row=await reserve({product:bookingPackage.id,pay:canPay,guests:travelersCount,date:travelDate,
         expectedTotal:calculateTotal(),addons:selectedAddons,notes:Object.keys(selectedAddons).filter(k=>selectedAddons[k]).join(', '),
-        contact:{name:customerName,email:customerEmail,phone:customerPhone}})
-      if(!hasAccount)beginGuest()
+        contact:{name:customerName,email:customerEmail,phone:customerPhone}},hasAccount?undefined:beginGuest)
+      setResultStatus(row.bookingStatus)
       setConfirmedBookingId(row.bookingId)
       setBookingConfirmed(true)
     } catch(error) {setBookingError(error.message)}
@@ -1316,10 +1324,10 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting||!ready}
                     className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs sm:text-sm transition shadow-sm cursor-pointer whitespace-nowrap"
                   >
-                    {isSubmitting ? 'Confirming Reservation...' : 'Request reservation'}
+                    {isSubmitting ? 'Processing...' : testMode?'Test Razorpay':canPay?'Proceed to Pay':'Request reservation'}
                   </button>
                 </div>
 
@@ -1333,13 +1341,13 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
                 <div>
                   <span className="text-xs font-bold text-emerald-800 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full">
-                    REQUEST RECEIVED
+                    {resultStatus==='test_paid'?'TEST PAYMENT ONLY':resultStatus==='confirmed'?'PAYMENT VERIFIED':'REQUEST RECEIVED'}
                   </span>
                   <h3 className="text-2xl font-bold font-serif text-stone-900 mt-2">
                     Thank you, {customerName}!
                   </h3>
                   <p className="text-xs text-stone-600 max-w-md mx-auto mt-1">
-                    Your reservation for <strong className="text-stone-900">{bookingPackage.title}</strong> is pending operator confirmation for <strong>{travelersCount} travelers</strong> departing on <strong>{travelDate}</strong>.
+                    Your reservation for <strong className="text-stone-900">{bookingPackage.title}</strong> {resultStatus==='test_paid'?'was a test only. No reservation was made for':resultStatus==='confirmed'?'is confirmed for':'is pending operator confirmation for'} <strong>{travelersCount} travelers</strong> departing on <strong>{travelDate}</strong>.
                   </p>
                 </div>
 
