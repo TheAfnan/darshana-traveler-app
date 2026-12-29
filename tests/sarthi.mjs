@@ -10,6 +10,12 @@ const origin=live?'https://darshana-traveler-app.vercel.app':'http://127.0.0.1:5
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN,channel:process.env.BROWSER_CHANNEL||undefined})
 try{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'})
+ // Exercise guide failover even on Chrome hosts with Gemini Nano installed.
+ if(!live)await page.addInitScript(()=>{
+   Object.defineProperty(window,'LanguageModel',{configurable:true,value:{
+     availability:()=>new Promise(()=>{})
+   }})
+ })
  page.setDefaultTimeout(30000)
  const errors=[],requests=[],results=[]
  page.on('pageerror',e=>errors.push(e.message))
@@ -36,11 +42,16 @@ try{
    const n=await log.locator(':scope > div').count()
    await input.fill(text)
    await input.press('Enter')
-   await log.getByText(pattern).last().waitFor()
+   try{await log.getByText(pattern).last().waitFor()}
+   catch(error){
+     console.error('Test chat',JSON.stringify({sent:requests.length,results,errors,visible:(await log.innerText()).slice(-550)}))
+     throw error
+   }
    await page.getByText('Sarthi is thinking...').first().waitFor({state:'hidden'})
    assert.ok(await log.locator(':scope > div').count()>n)
  }
  await page.goto(origin+'/#/',{waitUntil:'domcontentloaded',timeout:60000})
+ await page.waitForFunction(()=>document.querySelector('main')?.innerText.trim().length>30)
  await page.getByRole('button',{name:'Open Sarthi AI Assistant'}).click()
  const widget=page.getByPlaceholder('Ask Sarthi about routes, food, safety...')
  await widget.waitFor()

@@ -15,7 +15,14 @@ export async function deviceReply(message:string,history:Turn[],lang:Language){
   let session:Session|undefined
   try{
     const model=(window as Window & {LanguageModel?:DeviceModel}).LanguageModel
-    if(!model||await model.availability()!=='available')return
+    if(!model)return
+    // Chrome can leave the availability check pending during model setup.
+    // A visitor can still use the guide even if the device API never responds.
+    const available=await Promise.race([
+      model.availability(),
+      new Promise(resolve=>setTimeout(()=>resolve('unavailable'),1000)),
+    ])
+    if(available!=='available')return
     const signal=AbortSignal.timeout(9000)
     const language=lang==='hi'?'Hindi':lang==='hinglish'?'Hinglish in Roman script':'English'
     session=await model.create({signal,initialPrompts:[
