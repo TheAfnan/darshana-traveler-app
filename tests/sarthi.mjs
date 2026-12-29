@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {preview} from 'vite'
 
-const live=process.argv.includes('--live')
+// --live checks availability. --require-gemini also rejects silent guide fallback.
+const requireGemini=process.argv.includes('--require-gemini')
+const live=process.argv.includes('--live')||requireGemini
 const server=live?null:await preview({preview:{host:'127.0.0.1',port:5173,strictPort:true,open:false}})
 const origin=live?'https://darshana-traveler-app.vercel.app':'http://127.0.0.1:5173'
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN,channel:process.env.BROWSER_CHANNEL||undefined})
@@ -17,7 +19,7 @@ try{
    }})
  })
  page.setDefaultTimeout(30000)
- const errors=[],requests=[],results=[]
+ const errors=[],requests=[],results=[],sources=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('response',r=>{if(r.url().endsWith('/api/ai/chat')&&r.request().method()==='POST')results.push(r.status())})
  await page.route('**/*',async route=>{
@@ -40,8 +42,14 @@ try{
  const log=page.getByRole('log',{name:'Sarthi messages'})
  async function ask(input,text,pattern){
    const n=await log.locator(':scope > div').count()
+   const response=live?page.waitForResponse(r=>r.url().endsWith('/api/ai/chat')&&r.request().method()==='POST'):null
    await input.fill(text)
    await input.press('Enter')
+   if(response){
+     const data=await (await response).json()
+     sources.push(data.source)
+     assert.ok(data.text?.trim())
+   }
    try{await log.getByText(pattern).last().waitFor()}
    catch(error){
      console.error('Test chat',JSON.stringify({sent:requests.length,results,errors,visible:(await log.innerText()).slice(-550)}))
@@ -76,7 +84,7 @@ try{
  await page.goto(origin+'/#/assistant',{waitUntil:'domcontentloaded'})
  const full=page.getByPlaceholder('Ask Sarthi about routes, monuments, culture, safety...')
  await full.waitFor()
- await ask(full,'Mumbai to Pune distance',/Mumbai → Pune|Mumbai.*Pune.*km|1[45][0-9]\s*km/i)
+ await ask(full,'Mumbai to Pune distance',/1[456][0-9]\s*(km|kilomet(er|re)s?)/i)
  await ask(full,'जयपुर में 2 दिन',/दिन 2|दूसरे दिन|हवा महल|आमेर/)
  assert.equal(requests.at(-1).lang,'hi')
  if(!live){
@@ -85,6 +93,8 @@ try{
  }else{
    assert.equal(requests.length,4)
    assert.deepEqual(results,[200,200,200,200])
+   console.log('Live chat providers',sources)
+   if(requireGemini)assert.deepEqual(sources,Array(4).fill('gemini'))
  }
  assert.deepEqual(errors,[])
  console.log('Full assistant and Hindi passed',live?results:'outage and provider fixtures')

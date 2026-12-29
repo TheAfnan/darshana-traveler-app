@@ -47,6 +47,15 @@ function daysIn(q:string){
   return (token&&numberWords[token])||Number(token)||0
 }
 const last=<T,>(items:T[])=>items[items.length-1]
+
+// Return only catalogue facts as model context, never interpolated user text.
+export function landmarkNotes(message:string,history:Turn[]){
+  const q=' '+clean(message)+' '
+  const named=attractions.filter(a=>!a.month&&q.includes(' '+clean(a.name.split('(')[0])+' '))
+  const city=last(mentions(message))||last(history.filter(t=>t.role==='user').flatMap(t=>mentions(t.text)))
+  const nearby=city?attractions.filter(a=>!a.month&&canonical((a.location||'').split(',')[0])===city):[]
+  return [...new Set([...named,...nearby].map(a=>[a.name,a.location,a.summary].filter(Boolean).join(' — ')))].slice(0,5)
+}
 const routes:Record<string,string>={
  'agra lucknow':'335 km · Agra–Lucknow Expressway','agra delhi':'230 km · Yamuna Expressway',
  'delhi jaipur':'280 km · NH 48','agra jaipur':'240 km · NH 21','delhi lucknow':'550 km · Yamuna and Agra–Lucknow expressways',
