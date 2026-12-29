@@ -18,7 +18,7 @@ interface Message {
 export async function getGroqChatResponse(
   history: any[],
   userInput: string,
-  lang: 'en' | 'hi' = 'en'
+  lang: 'en' | 'hi' | 'hinglish' = 'en'
 ): Promise<string | null> {
   const apiKey = getGroqApiKey();
   if (!apiKey || !apiKey.startsWith('gsk_')) {
@@ -29,7 +29,7 @@ export async function getGroqChatResponse(
 Your mission is to provide warm, knowledgeable, structured, and helpful travel advice about India.
 Cover monuments, heritage sites, street food, local etiquette, travel itineraries, trains/flights, certified local guides, and safety precautions.
 Format your responses with clean paragraphs, markdown bullet points, and relevant emojis.
-${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (हिन्दी).' : 'Respond in clear, engaging English.'}`;
+${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (हिन्दी).' : lang==='hinglish'?'Use Hinglish in Roman script.':'Respond in clear, engaging English.'}`;
 
   const messages: Message[] = [
     { role: 'system', content: systemInstruction }
@@ -60,10 +60,11 @@ ${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (ह�
     'openai/gpt-oss-20b'
   ];
 
+  const signal=AbortSignal.timeout(9000);
   for (const model of models) {
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
+        method: 'POST', signal,
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${apiKey}`
@@ -83,14 +84,10 @@ ${lang === 'hi' ? 'IMPORTANT: Respond in polite, natural, beautiful Hindi (ह�
         if (reply && reply.trim()) {
           return reply.trim();
         }
-      } else {
-        const errJson = await response.json().catch(() => ({}));
-        console.warn(`Groq API (${model}) warning:`, errJson);
+      } else if (![400,404,410].includes(response.status)) {
+        break;
       }
-    } catch (err) {
-      console.warn(`Groq fetch error (${model}):`, err);
-    }
+    } catch { break; }
   }
-
   return null;
 }

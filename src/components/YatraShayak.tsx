@@ -1,7 +1,9 @@
 import { Bot, Compass, Loader2, MessageCircle, RefreshCw, Send, Shield, Sparkles, User, X, Key, CheckCircle2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { getChatResponse } from '../services/geminiService';
+import {useTranslation} from 'react-i18next';
+import {useAuth} from '../context/AuthContext';
+import { getChatResponse,getChatKey,setCustomApiKey } from '../services/geminiService';
 import darshanaIcon from '../images/darshana-icon-only.webp';
 
 interface YatraShayakProps {
@@ -17,6 +19,11 @@ const QUICK_SUGGESTIONS = [
 
 const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
   const location = useLocation();
+  const {i18n}=useTranslation();
+  const {user}=useAuth();
+  const hindi=i18n.language==='hi';
+  const requestId=useRef(0);
+  const pending=useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
@@ -25,28 +32,29 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
   const [history, setHistory] = useState<{ type: 'user' | 'bot'; text: string; time: string }[]>([
     { 
       type: 'bot', 
-      text: 'Namaste! 🙏 I am **Sarthi**, your AI travel companion powered by Google Gemini. How can I help with your Indian travel plans today?',
+      text: hindi?'नमस्ते! मैं सारथी हूँ। आप कहाँ जाना चाहते हैं?':'Namaste! 🙏 I am **Sarthi**, your travel companion. How can I help with your Indian travel plans today?',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     },
   ]);
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const saved = localStorage.getItem('darshana_gemini_api_key') || '';
-    setApiKeyInput(saved);
-  }, []);
+  useEffect(()=>{
+    setHistory(prev=>prev.slice(0,1));
+    setLoading(false);
+    setMessage('');
+    setApiKeyInput(getChatKey());
+    return ()=>{requestId.current++;pending.current=false};
+  },[user?.id]);
 
   const handleSaveKey = (e: React.FormEvent) => {
     e.preventDefault();
-    if (apiKeyInput.trim()) {
-      localStorage.setItem('darshana_gemini_api_key', apiKeyInput.trim());
-      setApiKeySaved(true);
-      setTimeout(() => {
-        setApiKeySaved(false);
-        setShowKeyModal(false);
-      }, 1000);
-    }
+    setCustomApiKey(apiKeyInput);
+    setApiKeySaved(true);
+    setTimeout(() => {
+      setApiKeySaved(false);
+      setShowKeyModal(false);
+    }, 1000);
   };
 
   const scrollToBottom = () => {
@@ -65,8 +73,10 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
   }
 
   const sendMessage = async (textToSend?: string) => {
-    const query = textToSend || message;
-    if (!query.trim() || loading) return;
+    const query = (textToSend || message).trim();
+    if (!query || pending.current) return;
+    const id=++requestId.current;
+    pending.current=true;
 
     const userTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setHistory(prev => [...prev, { type: 'user', text: query, time: userTime }]);
@@ -74,23 +84,28 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
     setLoading(true);
 
     try {
-      const reply = await getChatResponse(history, query);
+      const reply = await getChatResponse(history, query,hindi?'hi':'en');
+      if(id!==requestId.current)return;
       const botTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setHistory(prev => [...prev, { type: 'bot', text: reply, time: botTime }]);
-    } catch (error) {
-      console.warn("Gemini AI chat error:", error);
+    } catch {
+      if(id!==requestId.current)return;
       const botTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setHistory(prev => [...prev, { 
         type: 'bot', 
-        text: 'Namaste! I am here to help you explore India. Ask me about itineraries, heritage places, street food, or travel tips!',
+        text: hindi?'जवाब नहीं मिल पाया। फिर कोशिश करें।':'I couldn’t load that reply. Please try again.',
         time: botTime 
       }]);
     } finally {
-      setLoading(false);
+      if(id===requestId.current){pending.current=false;setLoading(false)}
     }
   };
 
   const handleClearHistory = () => {
+    requestId.current++;
+    pending.current=false;
+    setLoading(false);
+    setMessage('');
     setHistory([
       { 
         type: 'bot', 
@@ -140,7 +155,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[100] flex flex-col items-end gap-3 font-sans">
+    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-[100] flex flex-col items-end gap-3 font-sans">
       {/* Floating Teaser Pill ONLY when closed */}
       {!isOpen && (
         <div className="flex flex-col items-end animate-bounce-slow">
@@ -156,7 +171,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
               <p className="font-semibold text-xs text-amber-300 flex items-center gap-1">
                 Ask Sarthi AI <Sparkles size={12} className="text-amber-400" />
               </p>
-              <p className="text-[11px] text-slate-300">Live Routes, Food & Safety</p>
+              <p className="text-[11px] text-slate-300">Routes, Food & Safety</p>
             </div>
           </div>
 
@@ -191,10 +206,10 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
 
       {/* Main Sarthi Chat Modal */}
       {isOpen && (
-        <div className="w-[360px] sm:w-[420px] h-[580px] bg-slate-950/95 backdrop-blur-2xl border border-amber-500/30 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-100 animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-[min(360px,calc(100vw-24px))] sm:w-[420px] h-[580px] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)] bg-slate-950/95 backdrop-blur-2xl border border-amber-500/30 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-100 animate-in fade-in zoom-in-95 duration-200">
           
           {/* Header */}
-          <div className="p-4 bg-slate-900/90 border-b border-white/10 flex items-center justify-between">
+          <div className="p-3 sm:p-4 flex-wrap gap-1 bg-slate-900/90 border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="relative">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 p-0.5 shadow-md flex items-center justify-center">
@@ -206,7 +221,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
                 <div className="flex items-center gap-1.5">
                   <h3 className="font-bold text-slate-100 text-sm tracking-wide">SARTHI AI</h3>
                   <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] px-1.5 py-0.5 rounded-full font-mono">
-                    GEMINI
+                    DARSHANA
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-400 flex items-center gap-1">
@@ -218,7 +233,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
 
             <div className="flex items-center gap-1">
               <button 
-                onClick={() => setShowKeyModal(true)}
+                onClick={() => {setApiKeyInput(getChatKey());setShowKeyModal(true)}}
                 className="p-1.5 text-slate-400 hover:text-amber-300 hover:bg-white/5 rounded-xl transition cursor-pointer"
                 title="Configure Gemini API Key"
               >
@@ -247,7 +262,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
               <div className="flex items-center justify-between">
                 <span className="font-bold text-amber-300 flex items-center gap-1.5">
                   <Key size={13} />
-                  <span>Google Gemini API Key</span>
+                  <span>Optional Gemini or Groq key</span>
                 </span>
                 <button onClick={() => setShowKeyModal(false)} className="text-slate-400 hover:text-white">
                   <X size={14} />
@@ -258,12 +273,12 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
                   type="password"
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="Paste AIzaSy... or custom key"
+                  placeholder="Leave blank to reset the saved key"
                   className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-amber-400"
                 />
                 {apiKeySaved && (
                   <p className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
-                    <CheckCircle2 size={12} /> Key saved successfully!
+                    <CheckCircle2 size={12} /> {apiKeyInput?'Key saved.':'Saved key cleared.'}
                   </p>
                 )}
                 <div className="flex justify-end gap-2 pt-1">
@@ -283,7 +298,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
             {QUICK_SUGGESTIONS.map((sug, idx) => (
               <button
                 key={idx}
-                onClick={() => sendMessage(sug.replace(/^.+?\s/, ''))}
+                disabled={loading} onClick={() => sendMessage(sug.replace(/^.+?\s/, ''))}
                 className="text-[11px] bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/40 text-slate-300 hover:text-amber-200 px-2.5 py-1 rounded-full whitespace-nowrap transition shrink-0 cursor-pointer"
               >
                 {sug}
@@ -292,7 +307,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
           </div>
 
           {/* Chat Messages */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3.5 scrollbar-thin scrollbar-thumb-white/10">
+          <div role="log" aria-label="Sarthi messages" className="flex-1 min-h-0 p-4 overflow-y-auto space-y-3.5 scrollbar-thin scrollbar-thumb-white/10">
             {history.map((msg, index) => {
               const isUser = msg.type === 'user';
               return (
@@ -308,7 +323,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
                     </div>
                   )}
                   
-                  <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${
+                  <div className={`max-w-[80%] break-words rounded-2xl px-3.5 py-2.5 text-xs shadow-sm ${
                     isUser 
                       ? 'bg-amber-600 text-white rounded-tr-none' 
                       : 'bg-slate-900 border border-white/10 text-slate-200 rounded-tl-none'
@@ -341,14 +356,14 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
             <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="flex items-center gap-2">
               <input
                 type="text"
-                value={message}
+                maxLength={3000} value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Ask Sarthi about routes, food, safety..."
-                className="flex-1 bg-slate-950 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none transition"
+                className="flex-1 min-w-0 bg-slate-950 border border-white/15 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none transition"
               />
               <button
                 type="submit"
-                disabled={!message.trim() || loading}
+                aria-label="Send message" disabled={!message.trim() || loading}
                 className="p-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-40 text-slate-950 font-bold rounded-xl transition shadow-sm cursor-pointer"
               >
                 <Send size={15} />

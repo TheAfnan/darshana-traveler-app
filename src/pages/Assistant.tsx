@@ -26,7 +26,8 @@ import { useTranslation } from 'react-i18next';
 import { ASSISTANT_QA } from '../data/assistantQA';
 import { auth } from '../firebase.config';
 import { getChatHistory, fetchQuestionsFromDB, saveChatToDB, saveFeedback } from '../services/databaseService';
-import { getApiKey, getChatResponse, setCustomApiKey, translateText } from '../services/geminiService';
+import {conversation,travelAnswer} from '../services/travelGuide';
+import { getChatKey, getChatResponse, setCustomApiKey, translateText } from '../services/geminiService';
 import darshanaIcon from '../images/darshana-icon-only.webp';
 
 interface Message {
@@ -65,7 +66,7 @@ const Assistant: React.FC = () => {
   
   // API Key Modal State
   const [showApiModal, setShowApiModal] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(getApiKey());
+  const [apiKeyInput, setApiKeyInput] = useState(getChatKey());
   const [apiKeySaved, setApiKeySaved] = useState(false);
 
   // Quick Translator Box State
@@ -133,10 +134,15 @@ const Assistant: React.FC = () => {
     }
   ];
 
+  const session=useRef(0);
+  const sending=useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      session.current++;
+      sending.current=false;
+      setIsLoading(false);
       setUser(currentUser);
       setMessages(prev=>prev.slice(0,1));
       if (currentUser?.emailVerified) getChatHistory(currentUser.uid).then(items=>{
@@ -144,7 +150,7 @@ const Assistant: React.FC = () => {
         setMessages(prev=>[prev[0],...items.filter(m=>!prev.some(old=>old.id===m.id)),...prev.slice(1)])
       })
     });
-    return () => unsubscribe();
+    return () => {session.current++;unsubscribe()};
   }, []);
 
   const scrollToBottom = () => {
@@ -157,8 +163,10 @@ const Assistant: React.FC = () => {
 
   // Handle Send Message
   const handleSend = async (messageText?: string) => {
-    const textToSend = messageText || input;
-    if (!textToSend.trim() || isLoading) return;
+    const textToSend = (messageText || input).trim();
+    if (!textToSend || sending.current) return;
+    const id=session.current;
+    sending.current=true;
 
     const userMessage: Message = { id: Date.now(), role: 'user', text: textToSend };
     setMessages((prev) => [...prev, userMessage]);
@@ -166,10 +174,6 @@ const Assistant: React.FC = () => {
     setIsLoading(true);
 
     try {
-      if (user) {
-        void saveChatToDB(user.uid, [userMessage]);
-      }
-
       const activeLang = (i18n.language === 'hi' ? 'hi' : 'en') as 'en' | 'hi';
       const reply = await getChatResponse(
         messages.map((m) => ({ text: m.text, role: m.role })),
@@ -177,6 +181,7 @@ const Assistant: React.FC = () => {
         activeLang
       );
 
+      if(session.current!==id)return;
       const botMessage: Message = {
         id: Date.now() + 1,
         role: 'model',
@@ -185,10 +190,11 @@ const Assistant: React.FC = () => {
 
       setMessages((prev) => [...prev, botMessage]);
 
-      if (user) {
-        await saveChatToDB(user.uid, [botMessage]);
+      if (user?.emailVerified&&auth.currentUser?.uid===user.uid) {
+        void saveChatToDB(user.uid, [userMessage,botMessage]);
       }
     } catch {
+      if(session.current!==id)return;
       setMessages((prev) => [
         ...prev,
         {
@@ -200,7 +206,7 @@ const Assistant: React.FC = () => {
         }
       ]);
     } finally {
-      setIsLoading(false);
+      if(session.current===id){sending.current=false;setIsLoading(false)}
     }
   };
 
@@ -218,7 +224,11 @@ const Assistant: React.FC = () => {
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, isTranslating: true } : m));
 
     try {
-      const translated = await translateText(currentText, targetLang);
+      const index=messages.findIndex(m=>m.id===msgId);
+      const prompt=messages[index-1];
+      const translated = /^(DarShana guide|दार्शना गाइड) · /.test(currentText)&&prompt?.role==='user'
+        ?await travelAnswer(prompt.text,conversation(messages.slice(0,index-1)),targetLang)
+        :await translateText(currentText, targetLang);
       setMessages(prev => prev.map(m => m.id === msgId ? { ...m, translatedText: translated, isTranslating: false } : m));
     } catch (err) {
       setMessages(prev => prev.map(m => m.id === msgId ? { ...m, isTranslating: false } : m));
@@ -294,7 +304,7 @@ const Assistant: React.FC = () => {
     }
   };
 
-  const hasApiKey = Boolean(getApiKey());
+  const hasApiKey = Boolean(getChatKey());
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 min-h-[calc(100vh-90px)] flex flex-col font-sans">
@@ -308,7 +318,7 @@ const Assistant: React.FC = () => {
                 <div className="p-2 bg-amber-100 text-amber-800 rounded-xl">
                   <Key size={18} />
                 </div>
-                <h3 className="text-base font-bold text-slate-900">Google Gemini API Setup</h3>
+                <h3 className="text-base font-bold text-slate-900">Optional AI key</h3>
               </div>
               <button onClick={() => setShowApiModal(false)} className="p-1 rounded-lg text-slate-400 hover:text-slate-700">
                 <X size={18} />
@@ -316,7 +326,7 @@ const Assistant: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter your personal Google Gemini API key for fast, high-limit AI travel planning and real-time multi-language translation.
+              The travel guide works without a key. A personal Gemini or Groq key enables AI chat and is saved on this browser. Translation uses Gemini.
             </p>
 
             <form onSubmit={handleSaveApiKey} className="space-y-3">
@@ -374,7 +384,7 @@ const Assistant: React.FC = () => {
       <div className="flex-1 bg-white rounded-3xl shadow-sm border border-stone-200 overflow-hidden flex flex-col">
         
         {/* Header with DarShana Brand Mark, API Setup, and Working Language Translator */}
-        <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-emerald-950 px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-white">
+        <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-emerald-950 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-white">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white/10 p-0.5 border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
               <img src={darshanaIcon} alt="Sarthi" className="w-full h-full rounded-2xl object-cover" />
@@ -405,7 +415,7 @@ const Assistant: React.FC = () => {
 
             {/* API Setup Button */}
             <button
-              onClick={() => setShowApiModal(true)}
+              onClick={() => {setApiKeyInput(getChatKey());setShowApiModal(true)}}
               className="px-3 py-1.5 bg-white/15 hover:bg-white/25 border border-white/20 rounded-full text-xs font-semibold text-white transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
               title="Configure API Key"
             >
@@ -478,13 +488,13 @@ const Assistant: React.FC = () => {
         )}
 
         {/* Messages Scroll Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 bg-[#faf9f6]">
+        <div role="log" aria-label="Sarthi messages" className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 bg-[#faf9f6]">
           {messages.map((msg) => {
             const isAi = msg.role === 'model';
             return (
               <div key={msg.id} className={`flex ${isAi ? 'justify-start' : 'justify-end'}`}>
                 <div
-                  className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
+                  className={`max-w-[85%] sm:max-w-[75%] break-words rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
                     isAi
                       ? 'bg-white text-slate-800 border border-stone-200 rounded-tl-none shadow-xs'
                       : 'bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-tr-none shadow-xs'
@@ -608,9 +618,9 @@ const Assistant: React.FC = () => {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              maxLength={3000} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSend()}
               placeholder={i18n.language === 'hi' ? 'सारथी से पर्यटन, खानपान या सुरक्षा के बारे में पूछें...' : 'Ask Sarthi about routes, monuments, culture, safety...'}
-              className="flex-1 bg-transparent border-none focus:outline-none text-slate-800 placeholder-stone-400 text-xs sm:text-sm"
+              className="flex-1 min-w-0 bg-transparent border-none focus:outline-none text-slate-800 placeholder-stone-400 text-xs sm:text-sm"
             />
             <button
               onClick={() => handleSend()}

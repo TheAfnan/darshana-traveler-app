@@ -25,3 +25,6 @@ jobs:
       - run: node tests/traveler.mjs
         env:
           BROWSER_CHANNEL: chrome
+      - run: node tests/sarthi.mjs
+        env:
+          BROWSER_CHANNEL: chrome
