@@ -510,54 +510,41 @@ const EXPANDED_CITY_DATABASE: Record<string, Partial<CulturalPlan>> = {
   }
 };
 
-/**
- * Intelligent Dynamic Cultural Trip Generator
- * Security Notice: All generative AI LLM calls are routed server-side via the backend API
- * (/api/planner/generate or /api/ai/plan) to protect private API keys from client exposure.
- */
-export async function getDynamicCulturalPlan(
-  destination: string,
-  travelDateStr: string,
-  originCity: string = 'Delhi'
-): Promise<CulturalPlan> {
-  const norm = destination.trim().toLowerCase();
+// Preserve stays, prices, safety and local recommendations even if Gemini is offline.
+export function curatedPlan(destination:string,travelDateStr:string,originCity:string):CulturalPlan {
+  const key=destination.split(',')[0].trim().toLowerCase()
+  const base=getCulturalTripPlan(destination,travelDateStr,originCity)
+  const city=Object.prototype.hasOwnProperty.call(EXPANDED_CITY_DATABASE,key)?EXPANDED_CITY_DATABASE[key]:undefined
+  return {...base,...city,origin:originCity,destination:city?.destination||destination,source:'guide'}
+}
 
-  // 1. Check expanded curated knowledge database first
-  for (const key of Object.keys(EXPANDED_CITY_DATABASE)) {
-    if (norm.split(',')[0].trim()===key) {
-      const base = getCulturalTripPlan(destination, travelDateStr, originCity);
-      const custom = EXPANDED_CITY_DATABASE[key];
-      return {
-        ...base,
-        ...custom,
-        origin: originCity,
-        destination: custom.destination || destination
-      } as CulturalPlan;
-    }
-  }
+const pending=new Map<string,Promise<CulturalPlan>>()
 
-  // 2. Route AI generation to backend endpoint (server holds private LLM API keys)
-  try {
-    const response = await apiClient.post<Partial<CulturalPlan>>('/planner/generate', {
-      destination,
-      travelDateStr,
-      originCity
-    });
+async function buildPlan(destination:string,travelDateStr:string,originCity:string) {
+  const base=curatedPlan(destination,travelDateStr,originCity)
+  const response=await apiClient.post<Partial<CulturalPlan>>('/planner/generate',{destination,travelDateStr,originCity})
+  const data=response.data
+  if(!response.success||data?.source!=='gemini')return base
 
-    if (response.success && response.data) {
-      const base = getCulturalTripPlan(destination, travelDateStr, originCity);
-      return {
-        ...base,
-        ...response.data,
-        destination,
-        origin: originCity
-      };
-    }
-  } catch (err) {
-    // Graceful fallback to verified cultural graph if backend is offline/unreachable
-    console.warn("Backend dynamic planner offline, using curated knowledge graph:", err);
-  }
+  const hasText=(item:unknown,keys:string[])=>!!item&&keys.every(key=>typeof item[key]==='string'&&item[key].trim())
+  const validList=(items:unknown,keys:string[],count=1)=>Array.isArray(items)&&items.length>=count&&items.every(item=>hasText(item,keys))
+  if(!hasText(data,['tagline'])||
+    !hasText(data.currentMonthHighlight,['title','description','badge','whySpecial','whereToExperience'])||
+    !validList(data.hiddenGems,['title','description','location','bestTimeToVisit','category'],3)||
+    !validList(data.festivals,['name','dates','description','insiderTip'])||
+    !validList(data.seasonalFoods,['name','description','famousSpot','priceRange'],2))return base
 
-  // 3. Fallback to standard curated cultural trip graph
-  return getCulturalTripPlan(destination, travelDateStr, originCity);
+  return {...base,source:data.source,tagline:data.tagline,currentMonthHighlight:data.currentMonthHighlight,
+    hiddenGems:data.hiddenGems,festivals:data.festivals,seasonalFoods:data.seasonalFoods}
+}
+
+export function getDynamicCulturalPlan(destination:string,travelDateStr:string,originCity='Delhi'):Promise<CulturalPlan>{
+  // Share simultaneous loads of the same route, including React Strict Mode.
+  // A later explicit refresh always makes a fresh request.
+  const id=JSON.stringify([destination,travelDateStr,originCity])
+  const existing=pending.get(id)
+  if(existing)return existing
+  const load=buildPlan(destination,travelDateStr,originCity).finally(()=>pending.delete(id))
+  pending.set(id,load)
+  return load
 }

@@ -23,6 +23,7 @@ export interface WikipediaSummary {
 export async function fetchWikipediaMonumentData(monumentName: string): Promise<WikipediaSummary | null> {
   if (!monumentName || !monumentName.trim()) return null;
 
+  const signal=AbortSignal.timeout(4000)
   const cleanQuery = monumentName
     .replace(/\s*\([^)]*\)/g, '') // Remove parentheses e.g. "(Turkish Gate)"
     .replace(/Monument|Memorial|Complex|Palace/gi, '')
@@ -31,7 +32,7 @@ export async function fetchWikipediaMonumentData(monumentName: string): Promise<
   // 1. Direct Page Summary API
   try {
     const directUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(monumentName.trim())}`;
-    const res = await fetch(directUrl, {
+    const res = await fetch(directUrl, {signal,
       headers: {
         'Api-User-Agent': 'DarShanaTravelApp/1.0 (https://darshana-traveler-app.vercel.app; support@darshana.app)'
       }
@@ -58,7 +59,7 @@ export async function fetchWikipediaMonumentData(monumentName: string): Promise<
   // 2. OpenSearch Query Fallback (finds best matching Wikipedia article)
   try {
     const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery + ' India monument')}&format=json&origin=*`;
-    const searchRes = await fetch(searchUrl);
+    const searchRes = await fetch(searchUrl,{signal});
 
     if (searchRes.ok) {
       const searchData = await searchRes.json();
@@ -66,7 +67,7 @@ export async function fetchWikipediaMonumentData(monumentName: string): Promise<
 
       if (topHit?.title) {
         const hitUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topHit.title)}`;
-        const hitRes = await fetch(hitUrl, {
+        const hitRes = await fetch(hitUrl, {signal,
           headers: {
             'Api-User-Agent': 'DarShanaTravelApp/1.0'
           }
@@ -89,7 +90,7 @@ export async function fetchWikipediaMonumentData(monumentName: string): Promise<
       }
     }
   } catch (err) {
-    console.warn('Wikipedia API lookup warning:', err);
+    // Optional reference unavailable.
   }
 
   return null;

@@ -22,7 +22,21 @@ import {
   Search
 } from 'lucide-react';
 import { analyzeMonumentPhoto, CURATED_MONUMENTS_DATA } from '../services/monumentScanApi';
+import { fetchWikipediaMonumentData } from '../services/wikipediaApi';
 import type { MonumentResult } from '../types/arGuide';
+
+async function loadPhoto(file:File):Promise<ImageBitmap|HTMLImageElement>{
+  if(typeof createImageBitmap==='function'){
+    try{return await createImageBitmap(file)}catch{ /* Try the browser's image decoder. */ }
+  }
+  const url=URL.createObjectURL(file)
+  try{
+    const photo=new Image()
+    photo.src=url
+    await photo.decode()
+    return photo
+  }finally{URL.revokeObjectURL(url)}
+}
 
 export const ARGuide: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -48,7 +62,7 @@ export const ARGuide: React.FC = () => {
   const [monumentSearch, setMonumentSearch] = useState('');
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('darshana_gemini_api_key') || '' || '';
+    const savedKey = localStorage.getItem('darshana_gemini_api_key') || '';
     setApiKeyInput(savedKey);
   }, []);
 
@@ -56,21 +70,21 @@ export const ARGuide: React.FC = () => {
     e.preventDefault();
     if (apiKeyInput.trim()) {
       localStorage.setItem('darshana_gemini_api_key', apiKeyInput.trim());
-      setApiKeySaved(true);
-      setTimeout(() => {
-        setApiKeySaved(false);
-        setShowApiKeyModal(false);
-      }, 1200);
+    } else {
+      localStorage.removeItem('darshana_gemini_api_key')
     }
+    setApiKeySaved(true);
+    setTimeout(() => {
+      setApiKeySaved(false);
+      setShowApiKeyModal(false);
+    }, 1200);
   };
 
-  const hasApiKey = Boolean(
-    localStorage.getItem('darshana_gemini_api_key')?.trim() || 
-    ''?.trim()
-  );
+  const hasApiKey=Boolean(localStorage.getItem('darshana_gemini_api_key')?.trim())
 
   // Multi-tier camera initialization
   const session=useRef(0)
+  const scan=useRef(0)
   const camera=useRef<MediaStream|null>(null)
   const startCamera = async () => {
     const run=++session.current
@@ -101,7 +115,14 @@ export const ARGuide: React.FC = () => {
       camera.current=mediaStream
       attachStream(mediaStream);
       return;
-    } catch {
+    } catch (error) {
+      if(run!==session.current)return
+      if(error instanceof DOMException&&error.name==='NotAllowedError'){
+        setCameraError("Camera permission was denied. Click 'Allow Camera' or snap a photo directly below.")
+        setCameraActive(false)
+        setIsRequestingCamera(false)
+        return
+      }
       // Fallback to basic constraint
     }
 
@@ -115,6 +136,7 @@ export const ARGuide: React.FC = () => {
       attachStream(mediaStream);
       return;
     } catch (err: any) {
+      if(run!==session.current)return
       let userMsg = "Camera access unavailable. Click 'Allow Camera' or upload a photo below.";
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         userMsg = "Camera permission was denied. Click 'Allow Camera' or snap a photo directly below.";
@@ -143,10 +165,21 @@ export const ARGuide: React.FC = () => {
   }
   useEffect(()=>{
     startCamera()
-    return ()=>{session.current++;camera.current?.getTracks().forEach(t=>t.stop())}
+    return ()=>{session.current++;scan.current++;camera.current?.getTracks().forEach(t=>t.stop())}
   },[])
   useEffect(()=>{if(stream&&videoRef.current){videoRef.current.srcObject=stream;void videoRef.current.play().catch(()=>{})}},[stream,cameraActive])
 
+  // Both capture paths strip metadata and send the same bounded JPEG format.
+  const submitCanvas=(canvas:HTMLCanvasElement)=>{
+    let jpeg=canvas.toDataURL('image/jpeg',.83)
+    if(jpeg.length>3100000)jpeg=canvas.toDataURL('image/jpeg',.62)
+    if(!jpeg.startsWith('data:image/jpeg;base64,')||jpeg.length>3100000){
+      stopCamera();setCameraError('Choose a smaller JPEG or PNG.');return
+    }
+    stopCamera()
+    setCapturedImage(jpeg)
+    void runIdentification(jpeg)
+  }
   const handleCaptureFrame = () => {
     if (!videoRef.current || !canvasRef.current) return;
 
@@ -160,35 +193,46 @@ export const ARGuide: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      setCapturedImage(dataUrl);
-      stopCamera();
-      runIdentification(dataUrl);
+      submitCanvas(canvas);
     }
   };
 
   const handleFileChange=async(e:React.ChangeEvent<HTMLInputElement>)=>{
     const file=e.target.files?.[0]; if(!file)return
     e.target.value=''
+    const id=++scan.current
+    stopCamera()
     if(!file.type.startsWith('image/')||file.size>15*1024*1024){setCameraError('Choose an image under 15 MB.');return}
+    setIsScanning(true)
     try{
-      const photo=await createImageBitmap(file)
+      const photo=await loadPhoto(file)
+      if(id!==scan.current){if('close' in photo)photo.close();return}
       const scale=Math.min(1,1440/Math.max(photo.width,photo.height))
       const canvas=document.createElement('canvas')
       canvas.width=Math.round(photo.width*scale);canvas.height=Math.round(photo.height*scale)
       canvas.getContext('2d')!.drawImage(photo,0,0,canvas.width,canvas.height)
-      photo.close()
-      const jpeg=canvas.toDataURL('image/jpeg',.8)
-      setCapturedImage(jpeg);stopCamera();runIdentification(jpeg)
-    }catch{setCameraError('Unable to read that image. Try a JPEG or PNG.')}
+      if('close' in photo)photo.close()
+      submitCanvas(canvas)
+    }catch{if(id===scan.current)setCameraError('Unable to read that image. Try a JPEG or PNG.')}
+    finally{if(id===scan.current)setIsScanning(false)}
   }
 
   const runIdentification = async (dataUrl: string) => {
+    const id=++scan.current
+    setActiveTab('history')
     setIsScanning(true);
     try {
       const result = await analyzeMonumentPhoto(dataUrl);
+      if(id!==scan.current)return
       setMonumentResult(result);
+      // Show the scan immediately, even if Wikipedia is slow or unreachable.
+      if(result.isLiveAI&&result.isIdentified)void fetchWikipediaMonumentData(result.name).then(wiki=>{
+        if(id!==scan.current||!wiki)return
+        setMonumentResult({...result,wikipediaUrl:wiki.wikipediaUrl,wikipediaExtract:wiki.extract,
+          wikipediaDescription:wiki.description,imageUrl:wiki.originalImageUrl||wiki.thumbnailUrl})
+      }).catch(()=>{})
     } catch {
+      if(id!==scan.current)return
       setMonumentResult({
         name: 'Could Not Identify Monument',
         location: 'India',
@@ -203,13 +247,16 @@ export const ARGuide: React.FC = () => {
         errorReason: 'Recognition failed. Try a clearer angle.'
       });
     } finally {
-      setIsScanning(false);
+      if(id===scan.current)setIsScanning(false);
     }
   };
 
   const handleSelectCuratedPreset = (key: string) => {
     const curated = CURATED_MONUMENTS_DATA[key.toLowerCase()];
     if (curated) {
+      scan.current++
+      setIsScanning(false)
+      setActiveTab('history')
       setCapturedImage(curated.imageUrl || null);
       setMonumentResult({
         ...curated,
@@ -221,6 +268,9 @@ export const ARGuide: React.FC = () => {
   };
 
   const handleReset = () => {
+    scan.current++
+    setIsScanning(false)
+    setActiveTab('history')
     setCapturedImage(null);
     setMonumentResult(null);
     startCamera();
@@ -264,7 +314,7 @@ export const ARGuide: React.FC = () => {
                   type="password"
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
+                  placeholder="Leave blank to use server recognition"
                   className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:border-orange-600"
                 />
               </div>
@@ -280,7 +330,7 @@ export const ARGuide: React.FC = () => {
               {apiKeySaved && (
                 <div className="p-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs flex items-center gap-1.5 font-medium">
                   <CheckCircle2 size={15} />
-                  <span>API Key saved successfully!</span>
+                  <span>{hasApiKey?'API Key saved successfully!':'Server recognition selected'}</span>
                 </div>
               )}
 
@@ -780,7 +830,7 @@ export const ARGuide: React.FC = () => {
                       Explore Around Location
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {(monumentResult.nearbySpots || ['Heritage Walk Promenade', 'Old Bazaar Lane', 'Archaeological Museum']).map((spot, idx) => (
+                      {(monumentResult.nearbySpots || []).map((spot, idx) => (
                         <div key={idx} className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-slate-800 flex items-center gap-2">
                           <MapPin size={13} className="text-amber-600 shrink-0" />
                           <span className="font-semibold">{spot}</span>

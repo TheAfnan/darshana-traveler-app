@@ -1,7 +1,7 @@
 // src/services/monumentScanApi.ts
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { MonumentResult } from "../types/arGuide";
-import { fetchWikipediaMonumentData } from "./wikipediaApi";
+import { request } from "./api";
 
 /**
  * Curated Database of Major Indian Heritage Monuments
@@ -150,20 +150,10 @@ export const CURATED_MONUMENTS_DATA: Record<string, MonumentResult> = {
   }
 };
 
-import {request} from './api'
-export async function analyzeMonumentPhoto(imageDataBase64: string): Promise<MonumentResult> {
-  const base64Clean = imageDataBase64.replace(/^data:image\/[a-z]+;base64,/, '');
-
-  const geminiKey=localStorage.getItem('darshana_gemini_api_key')?.trim();
-
-  let failureReason = '';
-
-  // 1. Direct Gemini 1.5 Flash Vision Multimodal Analysis
-  {
-    try {
-      const genAI = geminiKey ? new GoogleGenerativeAI(geminiKey) : null;
-      const model = genAI?.getGenerativeModel({ model: "gemini-2.5-flash" });
-
+async function personalScan(key:string,image:string){
+  const model=new GoogleGenerativeAI(key).getGenerativeModel({
+    model:'gemini-2.5-flash',generationConfig:{responseMimeType:'application/json'}
+  },{timeout:8500})
       const prompt = `You are an expert Indian heritage archaeologist and monument identifier. 
 Analyze this photo and identify the Indian historical monument, temple, fort, or landmark shown.
 If the photo clearly shows an Indian monument (e.g. Taj Mahal, Bara Imambara, Hawa Mahal, Qutub Minar, Konark Sun Temple, Gateway of India, India Gate, etc.), respond with valid JSON only.
@@ -183,78 +173,45 @@ JSON Response Format:
   "confidence": "high" | "medium" | "low"
 }`;
 
-      const result = model ? await model.generateContent([
-        prompt,
-        {
-          inlineData: {
-            data: base64Clean,
-            mimeType: "image/jpeg"
-          }
-        }
-      ]) : null;
-      const text=result?result.response.text():(await request('/ai/scan','POST',{image:base64Clean})).text;
-      const cleanJson = text.replace(/```json/gi, '').replace(/```/gi, '').trim();
-      
-      // Extract valid JSON
-      const jsonStart = cleanJson.indexOf('{');
-      const jsonEnd = cleanJson.lastIndexOf('}');
-      if (jsonStart !== -1 && jsonEnd !== -1) {
-        const jsonString = cleanJson.substring(jsonStart, jsonEnd + 1);
-        const parsed = JSON.parse(jsonString);
+  const result=await model.generateContent([prompt,{inlineData:{data:image,mimeType:'image/jpeg'}}])
+  return result.response.text()
+}
 
-        if (typeof parsed.name==='string' && parsed.name && parsed.name!=='Unidentified Landmark' && ['high','medium'].includes(parsed.confidence)) {
-          const monument: MonumentResult = {
-            name: parsed.name,
-            location: parsed.location || 'India',
-            era: parsed.era || 'Historical Indian Era',
-            builtBy: parsed.builtBy || 'Heritage Architects',
-            architectureStyle: parsed.architectureStyle || 'Traditional Indian Architecture',
-            history: parsed.history || 'An enduring landmark of Indian cultural heritage.',
-            funFacts:Array.isArray(parsed.funFacts)?parsed.funFacts.filter(v=>typeof v==='string'):[],
-            nearbySpots:Array.isArray(parsed.nearbySpots)?parsed.nearbySpots.filter(v=>typeof v==='string'):[],
-            travelHubTag: parsed.travelHubTag || 'royal',
-            confidence: parsed.confidence || 'high',
-            isLiveAI: true,
-            isIdentified: true
-          };
+function unidentified(reason:string):MonumentResult {
+  return {name:'Could Not Identify Monument',location:'India',era:'Unknown',builtBy:'Unknown',
+    architectureStyle:'Unknown',history:reason,funFacts:[],confidence:'low',isLiveAI:false,
+    isIdentified:false,errorReason:reason}
+}
 
-          // Enrich with live Wikipedia data
-          try {
-            const wikiData = await fetchWikipediaMonumentData(monument.name);
-            if (wikiData) {
-              monument.wikipediaUrl = wikiData.wikipediaUrl;
-              monument.wikipediaExtract = wikiData.extract;
-              monument.wikipediaDescription = wikiData.description;
-              if (wikiData.originalImageUrl || wikiData.thumbnailUrl) {
-                monument.imageUrl = wikiData.originalImageUrl || wikiData.thumbnailUrl;
-              }
-            }
-          } catch {
-            // Wikipedia enrichment optional
-          }
-
-          return monument;
-        } else {
-          failureReason = "Photo could not be matched to a known Indian monument. Try a clearer angle with good lighting.";
-        }
-      }
-    } catch (err: any) {
-      failureReason='Recognition is unavailable. Try another photo or choose a monument below.'
-    }
+function parsedResult(text:string):MonumentResult{
+  const parsed=JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''))
+  if(parsed.confidence==='low'||/^(unidentified|unknown|not identified)/i.test(parsed.name)){
+    return unidentified('Photo could not be matched to a known Indian monument. Try a clearer angle with good lighting.')
   }
+  const isText=(v:unknown)=>typeof v==='string'&&!!v.trim()
+  const list=(v:unknown)=>Array.isArray(v)?v.filter(isText):[]
+  const funFacts=list(parsed.funFacts),nearbySpots=list(parsed.nearbySpots)
+  if(!['medium','high'].includes(parsed.confidence)||!funFacts.length||!nearbySpots.length||
+     ![parsed.name,parsed.location,parsed.era,parsed.builtBy,parsed.architectureStyle,parsed.history].every(isText)){
+    throw new Error('Incomplete landmark details')
+  }
+  return {name:parsed.name,location:parsed.location,era:parsed.era,builtBy:parsed.builtBy,
+    architectureStyle:parsed.architectureStyle,history:parsed.history,funFacts,nearbySpots,
+    travelHubTag:['royal','spiritual','himalayan','wellness','family'].includes(parsed.travelHubTag)?parsed.travelHubTag:'all',
+    confidence:parsed.confidence,isIdentified:true,isLiveAI:true}
+}
 
-  // 2. HONEST UNIDENTIFIED STATE (Never return a random wrong monument!)
-  return {
-    name: 'Could Not Identify Monument',
-    location: 'India',
-    era: 'Unknown',
-    builtBy: 'Unknown',
-    architectureStyle: 'Unidentified Architecture',
-    history: failureReason || 'We were unable to automatically identify the monument in this photo. Please try a closer, well-lit photo or choose from our verified heritage list below.',
-    funFacts: [],
-    confidence: 'low',
-    isLiveAI: false,
-    isIdentified: false,
-    errorReason: failureReason
-  };
+export async function analyzeMonumentPhoto(dataUrl:string):Promise<MonumentResult>{
+  const image=dataUrl.replace(/^data:image\/jpeg;base64,/i,'')
+  const key=localStorage.getItem('darshana_gemini_api_key')?.trim()
+  if(key){
+    try{return parsedResult(await personalScan(key,image))}
+    catch{ /* A stale browser key must not disable server recognition. */ }
+  }
+  try{
+    const result=await request<{text:string}>('/ai/scan','POST',{image},40000)
+    return parsedResult(result.text)
+  }catch{
+    return unidentified('Recognition is unavailable. Try another photo or choose a monument below.')
+  }
 }

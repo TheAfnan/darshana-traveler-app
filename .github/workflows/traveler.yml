@@ -28,3 +28,6 @@ jobs:
       - run: node tests/sarthi.mjs
         env:
           BROWSER_CHANNEL: chrome
+      - run: node tests/trip-vision.mjs
+        env:
+          BROWSER_CHANNEL: chrome

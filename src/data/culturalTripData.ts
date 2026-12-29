@@ -1,6 +1,7 @@
 // src/data/culturalTripData.ts
 
 export interface CulturalPlan {
+  source?: 'gemini' | 'guide';
   destination: string;
   origin?: string;
   state: string;
@@ -232,7 +233,7 @@ export function getCulturalTripPlan(destination: string, travelDateStr?: string,
   if (travelDateStr) {
     const parsed = new Date(travelDateStr);
     if (!isNaN(parsed.getTime())) {
-      month = parsed.getMonth() + 1;
+      month = parsed.getUTCMonth() + 1;
     }
   }
 

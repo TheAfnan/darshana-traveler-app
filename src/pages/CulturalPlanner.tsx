@@ -34,20 +34,29 @@ import {
 import jsPDF from 'jspdf';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { getCulturalTripPlan, MONTHLY_EVENT_RADAR, type CulturalPlan } from '../data/culturalTripData';
-import { getDynamicCulturalPlan } from '../services/aiPlannerService';
+import { MONTHLY_EVENT_RADAR, type CulturalPlan } from '../data/culturalTripData';
+import { curatedPlan, getDynamicCulturalPlan } from '../services/aiPlannerService';
 import { fetchTripAdvisorSpots, type TripAdvisorSpot, type TripAdvisorResult } from '../services/tripAdvisorApi';
 import { fetchLiveTrainOptions, type LiveTrainOption, type LiveTrainResult } from '../services/irctcRapidApi';
+
+function visitDate(value:string|null){
+  if(value&&/^\d{4}-\d\d-\d\d$/.test(value)&&value>=todayIndia()){
+    const date=new Date(value)
+    if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value)return value
+  }
+  return todayIndia(new Date(Date.now()+86400000))
+}
 
 const CulturalPlanner: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [fromCity, setFromCity] = useState(searchParams.get('from') || 'Delhi');
   const [toCity, setToCity] = useState(searchParams.get('to') || 'Lucknow');
-  const [travelDate, setTravelDate] = useState(searchParams.get('date') || new Date(Date.now()+86400000).toISOString().slice(0,10)); // Default May to showcase Bada Mangal!
+  const [travelDate, setTravelDate] = useState(()=>visitDate(searchParams.get('date')));
+  const [plannedDate,setPlannedDate]=useState(travelDate)
   const {isAuthenticated:hasAccount,loginAsGuest:beginGuest}=useAuth()
   const [isGenerating, setIsGenerating] = useState(false);
-  const [plan, setPlan] = useState<CulturalPlan>(() => getCulturalTripPlan(toCity, travelDate, fromCity));
+  const [plan, setPlan] = useState<CulturalPlan>(() => curatedPlan(toCity, travelDate, fromCity));
   const [tripAdvisorData, setTripAdvisorData] = useState<TripAdvisorResult>({ spots: [], isLive: false });
   const [liveTrainsData, setLiveTrainsData] = useState<LiveTrainResult>({ trains: [], isLive: false });
 
@@ -68,12 +77,13 @@ const CulturalPlanner: React.FC = () => {
     let active=true
     const dest=searchParams.get('to')?.trim()||'Lucknow'
     const origin=searchParams.get('from')?.trim()||'Delhi'
-    const date=searchParams.get('date')||todayIndia(new Date(Date.now()+86400000))
+    const date=visitDate(searchParams.get('date'))
+    setPlannedDate(date)
     setToCity(dest);setFromCity(origin);setTravelDate(date)
     const stay=searchParams.get('stay')?.trim().slice(0,140)
     setSelectedStay(stay||'');setIsBookingModalOpen(!!stay);setConfirmedBookingId(null)
     setGuestsCount(Math.min(10,Math.max(1,parseInt(searchParams.get('guests')||'2',10)||2)))
-    setPlan(getCulturalTripPlan(dest,date,origin))
+    setPlan(curatedPlan(dest,date,origin))
     setLiveTrainsData({trains:[],isLive:false});setTripAdvisorData({spots:[],isLive:false})
     setIsGenerating(true)
     getDynamicCulturalPlan(dest,date,origin).then(v=>{if(active)setPlan(v)}).catch(()=>{}).finally(()=>{if(active)setIsGenerating(false)})
@@ -83,8 +93,9 @@ const CulturalPlanner: React.FC = () => {
   },[searchParams,refresh])
   const handlePlanSearch=()=>{
     if (!toCity.trim() || !fromCity.trim() || !travelDate || travelDate<todayIndia()) {alert('Enter both places and a current or future travel date.');return}
-    setSearchParams({from:fromCity.trim(),to:toCity.trim(),date:travelDate})
-    setRefresh(n=>n+1)
+    const params=new URLSearchParams({from:fromCity.trim(),to:toCity.trim(),date:travelDate})
+    if(params.toString()===searchParams.toString())setRefresh(n=>n+1)
+    else setSearchParams(params)
   }
 
   const handleDirectBookingSubmit = async (e: React.FormEvent) => {
@@ -96,7 +107,7 @@ const CulturalPlanner: React.FC = () => {
     setIsSubmittingBooking(true);
     try {
       const row=await reserve({product:'planner',stay:selectedStay||plan.budgetStays[0]?.name||'Heritage Homestay',
-        date:travelDate,from:fromCity,destination:plan.destination,guests:guestsCount,
+        date:plannedDate,from:plan.origin,destination:plan.destination,guests:guestsCount,
         contact:{name:travelerName,phone:travelerPhone,email:travelerEmail},
         notes:'Payment preference: '+paymentMethod+(stayChoice?'. Indicative price ₹'+(stayChoice.pricePerNight*guestsCount):'. Please quote this property.')})
       if(!hasAccount)beginGuest()
@@ -117,62 +128,35 @@ const CulturalPlanner: React.FC = () => {
     doc.text('DarShana - Authentic Cultural Travel Plan', 14, 16);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Journey: ${fromCity} -> ${plan.destination} | Date: ${travelDate}`, 14, 26);
+    doc.text(`Journey: ${plan.origin} -> ${plan.destination} | Date: ${plannedDate}`, 14, 26, {maxWidth:182});
     
-    let y = 46;
-    
-    // Month Highlight
-    if (plan.currentMonthHighlight) {
-      doc.setTextColor(234, 88, 12); // orange-600
-      doc.setFontSize(13);
-      doc.setFont('helvetica', 'bold');
-      doc.text(`SPECIAL: ${plan.currentMonthHighlight.title}`, 14, y);
-      y += 6;
-      doc.setTextColor(51, 65, 85);
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'normal');
-      doc.text(plan.currentMonthHighlight.description, 14, y, { maxWidth: 180 });
-      y += 14;
+    let y=46
+    // Measure wrapped content instead of assuming each recommendation fits two lines.
+    function write(text:string,heading=false){
+      doc.setFont('helvetica',heading?'bold':'normal')
+      doc.setFontSize(heading?12:9)
+      const lines=doc.splitTextToSize(text.replace(/₹/g,'Rs. ').replace(/[–—]/g,'-'),180)
+      if(heading)y+=3
+      for(const line of lines){
+        if(y>(heading?268:280)){doc.addPage();y=20}
+        doc.text(line,14,y)
+        y+=heading?6:4.6
+      }
+      y+=2
     }
-
-    // 1. Festivals
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text('1. Local Festivals & Living Culture:', 14, y);
-    y += 6;
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    plan.festivals.forEach(f => {
-      doc.text(`* ${f.name} (${f.dates}): ${f.description}`, 16, y, { maxWidth: 180 });
-      y += 10;
-    });
-
-    // 2. Hidden Gems
-    y += 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('2. Authentic Hidden Gems & Artisan Trails:', 14, y);
-    y += 6;
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    plan.hiddenGems.forEach(g => {
-      doc.text(`* ${g.title} (${g.location}): ${g.description}`, 16, y, { maxWidth: 180 });
-      y += 10;
-    });
-
-    // 3. Foods
-    y += 4;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('3. Authentic Street Foods & Must-Try Cuisines:', 14, y);
-    y += 6;
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    plan.seasonalFoods.forEach(f => {
-      doc.text(`* ${f.name} @ ${f.famousSpot} (${f.priceRange}): ${f.description}`, 16, y, { maxWidth: 180 });
-      y += 10;
-    });
+    if(plan.currentMonthHighlight){
+      doc.setTextColor(234,88,12)
+      write('SPECIAL: '+plan.currentMonthHighlight.title,true)
+      doc.setTextColor(51,65,85)
+      write(plan.currentMonthHighlight.description)
+    }
+    doc.setTextColor(15,23,42)
+    write('1. Local Festivals & Living Culture',true)
+    plan.festivals.forEach(f=>write(`* ${f.name} (${f.dates}): ${f.description} ${f.insiderTip}`))
+    write('2. Authentic Hidden Gems & Artisan Trails',true)
+    plan.hiddenGems.forEach(g=>write(`* ${g.title} (${g.location}): ${g.description} Visit: ${g.bestTimeToVisit}`))
+    write('3. Authentic Street Foods & Must-Try Cuisines',true)
+    plan.seasonalFoods.forEach(f=>write(`* ${f.name} @ ${f.famousSpot} (${f.priceRange}): ${f.description}`))
 
     // Save PDF
     doc.save(`DarShana_${plan.destination}_Trip_Plan.pdf`);
@@ -295,7 +279,7 @@ const CulturalPlanner: React.FC = () => {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent flex flex-col justify-end p-6 sm:p-8">
             <div className="text-xs font-medium text-amber-300 mb-1">
-              {fromCity} ➔ {plan.destination} • {travelDate}
+              {plan.origin} ➔ {plan.destination} • {plannedDate}
             </div>
             <h2 className="text-2xl sm:text-4xl font-serif font-bold text-white mb-2">
               {plan.destination}
@@ -373,8 +357,8 @@ const CulturalPlanner: React.FC = () => {
               </div>
             </div>
             <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-400 font-medium">
-              <span>Verified Calendar</span>
-              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md text-[10px] font-semibold">Authentic</span>
+              <span>{plan.source==='gemini'?'Gemini suggestions':'DarShana guide'}</span>
+              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md text-[10px] font-semibold">Check dates locally</span>
             </div>
           </div>
 
@@ -526,7 +510,7 @@ const CulturalPlanner: React.FC = () => {
                   {liveTrainsData.isLive ? '• Live via RapidAPI' : '• Sample schedules, verify with IRCTC'}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400">Rail options ({fromCity} ➔ {toCity})</span>
+              <span className="text-[11px] text-slate-400">Rail options ({plan.origin} ➔ {plan.destination})</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -585,7 +569,7 @@ const CulturalPlanner: React.FC = () => {
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <button 
-              onClick={handleDownloadPDF}
+              onClick={handleDownloadPDF} disabled={isGenerating}
               className="flex-1 sm:flex-initial px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-slate-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
             >
               <Download size={14} /> Download Itinerary PDF
@@ -635,7 +619,7 @@ const CulturalPlanner: React.FC = () => {
                 <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4 space-y-2 text-xs">
                   <div className="flex justify-between items-center text-slate-700">
                     <span className="font-semibold">Route & Date:</span>
-                    <span className="font-bold text-slate-900">{fromCity} ➔ {plan.destination} ({travelDate})</span>
+                    <span className="font-bold text-slate-900">{plan.origin} ➔ {plan.destination} ({plannedDate})</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-700">
                     <span className="font-semibold">Heritage Stay:</span>
@@ -760,7 +744,7 @@ const CulturalPlanner: React.FC = () => {
                     </div>
                     <div>
                       <span className="text-stone-400 block text-[10px]">Destination & Date</span>
-                      <strong className="text-slate-900">{plan.destination} ({travelDate})</strong>
+                      <strong className="text-slate-900">{plan.destination} ({plannedDate})</strong>
                     </div>
                   </div>
 
@@ -772,7 +756,7 @@ const CulturalPlanner: React.FC = () => {
 
                 <div className="flex gap-2 pt-2">
                   <button 
-                    onClick={handleDownloadPDF}
+                    onClick={handleDownloadPDF} disabled={isGenerating}
                     className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5"
                   >
                     <Download size={14} /> Download itinerary
