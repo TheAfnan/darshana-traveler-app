@@ -23,6 +23,9 @@ try{
   page.setDefaultTimeout(live?65000:25000)
   const errors=[],calls=[]
   page.on('pageerror',err=>errors.push(err.message))
+  // The delayed guest sign-in prompt can appear between itinerary updates.
+  const login=page.locator('div.fixed.inset-0').filter({hasText:'Instant Demo Login'}).first()
+  await page.addLocatorHandler(login,async()=>login.locator('button:has(svg.lucide-x)').first().click())
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url())
     if(url.origin===site)return route.continue()
@@ -44,9 +47,10 @@ try{
   })
   const button=name=>page.getByRole('button',{name,exact:true})
   async function ask(path,action){
-    const response=page.waitForResponse(r=>r.url().endsWith('/api/'+path)&&r.request().method()==='POST')
-    await action()
-    const r=await response
+    const [r]=await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith('/api/'+path)&&r.request().method()==='POST'),
+      action()
+    ])
     assert.equal(r.status(),200)
     const data=await r.json()
     assert.equal(data.source,'gemini')
@@ -71,9 +75,7 @@ try{
   const dest=page.getByPlaceholder('e.g. Ayodhya, Lucknow, Varanasi')
   await dest.fill('Jaipur')
   await plan('Jaipur',()=>update.click())
-  const download=page.waitForEvent('download')
-  await button('Download Itinerary PDF').click()
-  const pdf=await download
+  const [pdf]=await Promise.all([page.waitForEvent('download'),button('Download Itinerary PDF').click()])
   assert.match(pdf.suggestedFilename(),/Jaipur.*pdf/)
   assert.equal((await readFile(await pdf.path())).subarray(0,5).toString(),'%PDF-')
   if(process.env.ITINERARY_OUTPUT)await pdf.saveAs(process.env.ITINERARY_OUTPUT)
