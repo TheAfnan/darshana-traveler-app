@@ -74,6 +74,7 @@ const MyTrips: React.FC = () => {
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">{t('My Trips')}</h1>
           <p className="text-gray-600">Manage your travel bookings and trip details</p>
+          <button onClick={()=>navigate('/saved')} className="mt-2 bg-transparent px-0 text-sm font-semibold text-teal-700 underline">Saved Trips & packing checklist</button>
         </div>
 
         {error && (

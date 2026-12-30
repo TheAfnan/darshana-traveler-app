@@ -1,5 +1,7 @@
+import {SaveItem} from '../components/TravelActions'
+import {detours} from '../data/hiddenGemTips'
 import {useTranslation} from 'react-i18next'
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {DESTINATIONS} from '../data/destinations';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, MapPin, ArrowRight, Sparkles } from 'lucide-react';
@@ -209,23 +211,36 @@ const additions:CityItem[]=DESTINATIONS.filter(place=>!CITIES_DATA.some(item=>it
   return {id:'gem-'+place.id,name:place.title,region,state,isPopular:false,
     img:place.img&&!place.img.includes('pin.it/')?place.img:placeholder,desc:place.description||place.tags.join(' · '),tag:place.label}
 })
-const catalogue=[...CITIES_DATA,...additions]
-type FilterType = 'All' | 'Popular' | 'North' | 'South' | 'East' | 'West';
+const catalogue=[...CITIES_DATA,...additions].map(city=>{
+  const id=city.id.replace(/^gem-/,'')
+  const info=DESTINATIONS.find(d=>d.id===id)
+  return {...city,tip:detours[id],bestTime:info?.bestTime,rate:info?.pricePerDay,tags:info?.tags||[]}
+})
+type FilterType = 'All' | 'Hidden gems' | 'Popular' | 'North' | 'South' | 'East' | 'West';
 
 const AllCities: React.FC = () => {
   const {t}=useTranslation()
-  const [params]=useSearchParams()
+  const [params,setParams]=useSearchParams()
   const interest=params.get('interest')
-  const [search, setSearch] = useState(params.get('q')||'');
+  const search=params.get('q')||''
+  function change(key:string,value:string){
+    const next=new URLSearchParams(params)
+    if(value)next.set(key,value)
+    else next.delete(key)
+    setParams(next,{replace:true})
+  }
+  const setSearch=(s:string)=>change('q',s)
   const interestPattern=({'Adventure Tours':/trek|hike|valley|mountain|adventure/i,'Luxury Trains':/palace|royal|jaipur|agra|train/i,'Cruises':/cruise|water|river|lake|island/i,'Villas & Stays':/beach|hill|stay|goa|resort/i,'Monuments':/heritage|fort|monument|temple|palace/i} as Record<string,RegExp>)[interest]
   const priority=(city:CityItem)=>Number(interestPattern?.test([city.name,city.desc,city.tag].join(' '))||false)
-  const [activeFilter, setActiveFilter] = useState<FilterType>('All');
+  const setActiveFilter=(s:FilterType)=>change('filter',s==='All'?'':s)
 
-  const filterOptions: FilterType[] = ['All', 'Popular', 'North', 'South', 'East', 'West'];
+  const filterOptions: FilterType[] = ['All', 'Hidden gems', 'Popular', 'North', 'South', 'East', 'West'];
+  const activeFilter=filterOptions.find(f=>f===params.get('filter'))||'All'
 
   const filteredCities = useMemo(() => {
     return catalogue.filter((city) => {
       // 1. Region / Popularity filter
+      if(activeFilter==='Hidden gems'&&!city.tip)return false
       if (activeFilter === 'Popular' && !city.isPopular) return false;
       if (activeFilter === 'North' && city.region !== 'North') return false;
       if (activeFilter === 'South' && city.region !== 'South') return false;
@@ -239,7 +254,7 @@ const AllCities: React.FC = () => {
         const matchesState = city.state.toLowerCase().includes(q);
         const matchesDesc = city.desc.toLowerCase().includes(q);
         const matchesTag = city.tag.toLowerCase().includes(q);
-        return matchesName || matchesState || matchesDesc || matchesTag || q.split(/\s+/).every(word=>[city.name,city.state,city.desc,city.tag].join(' ').toLowerCase().includes(word));
+        return matchesName || matchesState || matchesDesc || matchesTag || q.split(/\s+/).every(word=>[city.name,city.state,city.desc,city.tag,city.tip,...city.tags].join(' ').toLowerCase().includes(word));
       }
 
       return true;
@@ -292,7 +307,7 @@ const AllCities: React.FC = () => {
                       : "bg-white text-stone-600 border-stone-200 hover:border-stone-400 hover:bg-stone-50"
                   }`}
                 >
-                  {filter}
+                  {t(filter)}
                 </button>
               );
             })}
@@ -302,6 +317,7 @@ const AllCities: React.FC = () => {
         {/* Results Counter */}
         <div className="flex justify-between items-center text-xs text-stone-500 font-medium px-1">
           <span>Showing {filteredCities.length} {filteredCities.length === 1 ? 'destination' : 'destinations'}</span>
+          <Link to="/saved" className="font-semibold text-teal-700 underline">Saved Trips</Link>
           {search && (
             <button 
               onClick={() => setSearch('')}
@@ -359,7 +375,14 @@ const AllCities: React.FC = () => {
                     {city.desc}
                   </p>
 
-                  <div className="flex justify-between items-center pt-3 border-t border-stone-100">
+                  {city.tip&&<p className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                    <strong>{t('Local tip')} · </strong>{city.tip}</p>}
+                  {(city.bestTime||city.rate)&&<p className="text-xs text-stone-600">
+                    {[city.bestTime,city.rate?'Est. ₹'+city.rate.toLocaleString('en-IN')+'/day':''].filter(Boolean).join(' · ')}
+                  </p>}
+                  <div className="flex flex-wrap justify-between gap-2 items-center pt-3 border-t border-stone-100">
+                    <SaveItem item={{kind:'Place',title:city.name,city:city.name,
+                      body:[city.desc,city.tip,city.bestTime].filter(Boolean).join('\n'),path:city.id==='lucknow'?'/city/lucknow':'/cities?q='+encodeURIComponent(city.name)}}/>
                     <Link
                       className="text-teal-700 hover:text-teal-900 font-semibold text-xs inline-flex items-center gap-1 transition group-hover:translate-x-0.5"
                       to={`/planner?to=${encodeURIComponent(city.name)}`}
@@ -384,8 +407,7 @@ const AllCities: React.FC = () => {
             </p>
             <button
               onClick={() => {
-                setSearch('');
-                setActiveFilter('All');
+                setParams({},{replace:true});
               }}
               className="px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-slate-800 transition"
             >

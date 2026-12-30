@@ -1,10 +1,6 @@
+import {SaveItem} from '../components/TravelActions'
 import {useTranslation} from 'react-i18next'
 import { motion } from 'framer-motion';
-import L from 'leaflet';
-const markerIcon2x = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png';
-const markerIcon = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png';
-const markerShadow = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png';
-import 'leaflet/dist/leaflet.css';
 import {
   Anchor,
   ArrowRight,
@@ -25,14 +21,6 @@ import GovernmentInitiatives from '../components/GovernmentInitiatives';
 import HeroSection from '../components/HeroSection';
 import HighlightSlider from '../components/HighlightSlider';
 import KathakaliAssistant from "../components/KathakaliAssistant";
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
-
 
 const destinations = [
   {
@@ -204,9 +192,12 @@ const Home: React.FC = () => {
               <div className="p-6 relative z-10">
                 <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-orange-600 transition-colors">{dest.name}</h3>
                 <p className="text-slate-600 text-sm mb-5 line-clamp-2">{dest.desc}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/planner?to=${encodeURIComponent(dest.name)}`} className="text-orange-600 font-bold hover:text-orange-700 flex items-center gap-2 group/link">
                   {t('Plan Trip')} <ArrowRight size={16} className="group-hover/link:translate-x-1 transition-transform" />
                 </Link>
+                <SaveItem item={{kind:'Place',title:dest.name,city:dest.name,body:dest.desc}}/>
+                </div>
               </div>
             </div>
           ))}

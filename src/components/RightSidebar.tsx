@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Award,
+  Bookmark,
   Calendar,
   ChevronRight,
   Compass,
@@ -53,6 +54,7 @@ type MenuItem = {
 const primaryMenuItems: MenuItem[] = [
   { label: 'Home', icon: Home, path: '/' },
   { label: 'My Profile', icon: User, path: '/profile' },
+  { label: 'Saved Trips', icon: Bookmark, path: '/saved' },
   { label: 'My Bookings', icon: Luggage, path: '/my-bookings' },
   { label: 'Book a trip', icon: Plane, path: '/booking' },
   { label: 'Language', icon: Compass, path: '/language' },
@@ -68,7 +70,7 @@ const primaryMenuItems: MenuItem[] = [
 export const RightSidebar: React.FC<RightSidebarProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout, deleteAccount, updateUser } = useAuth();
-  const { i18n } = useTranslation();
+  const { i18n,t } = useTranslation();
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleLanguageToggle = async () => {
@@ -196,7 +198,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({ isOpen, onClose }) =
                     className="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 hover:bg-amber-50 hover:border-amber-200 border border-stone-200 text-left text-xs font-semibold text-slate-800 transition group cursor-pointer shadow-2xs"
                   >
                     <Icon size={16} strokeWidth={1.8} className="text-amber-600 group-hover:scale-110 transition-transform shrink-0" />
-                    <span className="truncate">{action.label}</span>
+                    <span className="truncate">{t(action.label)}</span>
                   </button>
                 );
               })}
@@ -222,7 +224,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({ isOpen, onClose }) =
                       <span className="p-1.5 rounded-lg bg-stone-100 text-slate-700 group-hover:bg-amber-100 group-hover:text-amber-800 transition shrink-0">
                         <Icon size={17} strokeWidth={1.8} />
                       </span>
-                      <span className="text-xs font-semibold text-slate-900 truncate">{item.label}</span>
+                      <span className="text-xs font-semibold text-slate-900 truncate">{t(item.label)}</span>
                     </div>
                     
                     <div className="flex items-center gap-1.5 shrink-0">

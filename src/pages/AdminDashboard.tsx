@@ -31,6 +31,8 @@ import {
 } from '../api/guides';
 
 export const AdminDashboard: React.FC = () => {
+  const [query,setQuery]=useState('')
+  const [decisionStatus,setDecisionStatus]=useState('')
   const [orders,setOrders]=useState<any[]>([])
   const refreshOrders=()=>request('/admin/bookings').then(setOrders).catch(error=>setActionNotice(error.message))
   const checkRefund=async(bookingId:string)=>{
@@ -184,7 +186,16 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>{orders.map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.contact.email} · {row.specialRequests}</p>{row.bookingStatus==='refund_requested'&&<button className="text-amber-800" onClick={()=>checkRefund(row.bookingId)}>Check provider refund status</button>}{['requested','confirmed'].includes(row.bookingStatus)&&<button className="text-amber-800 mr-4" onClick={()=>claim(row.bookingId)}>Record voucher</button>}{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
+        {orders.length>0&&<details className="bg-white rounded-2xl border border-stone-200 p-4"><summary>Travel requests ({orders.length})</summary>
+          <div className="my-3 flex flex-wrap gap-2">
+            <input aria-label="Find travel requests" type="search" placeholder="Booking ID, destination, date or name" value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 rounded-lg border p-2 text-sm"/>
+            <select aria-label="Request status" value={decisionStatus} onChange={e=>setDecisionStatus(e.target.value)} className="rounded-lg border px-3 text-sm">
+              <option value="">All requests</option>
+              {Array.from(new Set<string>(orders.map(o=>o.bookingStatus))).map(status=><option key={status} value={status}>{status.replace(/_/g,' ')}</option>)}
+            </select>
+            <button type="button" onClick={refreshOrders} className="rounded-lg bg-slate-100 px-3 py-2 text-sm">Refresh</button>
+          </div>
+          {orders.filter(r=>(!decisionStatus||decisionStatus===r.bookingStatus)&&[r.bookingId,r.destination,r.label,r.contact?.name,r.date].join(' ').toLowerCase().includes(query.trim().toLowerCase())).map(row=><div key={row.bookingId} className="p-3 border-t text-sm">{row.date} · {row.guests} guests · {row.destination} · {row.label} · {row.bookingStatus} · {row.totalPrice?'₹'+row.totalPrice:'Quote needed'}<p>{row.contact.name} · {row.contact.phone} · {row.contact.email} · {row.specialRequests}</p>{row.bookingStatus==='refund_requested'&&<button className="text-amber-800" onClick={()=>checkRefund(row.bookingId)}>Check provider refund status</button>}{['requested','confirmed'].includes(row.bookingStatus)&&<button className="text-amber-800 mr-4" onClick={()=>claim(row.bookingId)}>Record voucher</button>}{row.bookingStatus==='requested'&&<><button className="text-green-700 mr-4" onClick={()=>decide(row,true)}>Confirm with reference</button><button className="text-red-700" onClick={()=>decide(row,false)}>Decline</button></>}</div>)}</details>}
         {/* Main Guide Approvals Console */}
         <div className="space-y-6">
 

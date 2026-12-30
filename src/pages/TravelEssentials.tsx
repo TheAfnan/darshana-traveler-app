@@ -1,3 +1,5 @@
+import {SaveItem} from '../components/TravelActions'
+import {PackingList} from '../components/PackingList'
 import { ArrowRight, Bed, Bus, Car, Clock, ExternalLink, Home, MapPin, Plane, ShieldCheck, Train, Utensils } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -190,6 +192,7 @@ const PackageCard: React.FC<{
 		</ul>
 		<div className="flex items-center justify-between pt-1">
 			<span className="text-base font-bold text-emerald-700">{price}</span>
+            <SaveItem item={{kind:'Package',title,body:[duration,price,...highlights].join(' · '),path:bookingUrl}}/>
 			<Link
 				to={bookingUrl}
 				className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
@@ -250,6 +253,7 @@ const StayCard: React.FC<{
 				>
 					Partner site
 				</a>
+                <SaveItem item={{kind:'Stay',title,city:location,body:[type,price,...highlights].join(' · '),path:bookingUrl}}/>
 				<Link
 					to={bookingUrl}
 					className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
@@ -295,7 +299,7 @@ const FoodCard: React.FC<{
 			))}
 		</ul>
 		<div className="flex items-center justify-between pt-1">
-			<span className="text-base font-bold text-emerald-700">Visit this place</span>
+			<SaveItem item={{kind:'Food',title,city,body:[special,...highlights].join(' · ')}}/>
 			<a
 				href={link}
 				target="_blank"
@@ -342,6 +346,7 @@ const TravelEssentials: React.FC = () => {
 					</div>
 				</div>
 			</section>
+            <PackingList/>
 
 			<section className="space-y-4">
 				<div className="flex items-center justify-between">

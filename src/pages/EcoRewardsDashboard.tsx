@@ -93,6 +93,8 @@ export const EcoRewardsDashboard: React.FC = () => {
     redeemReward
   } = useEcoRewards();
 
+  const [affordable,setAffordable]=useState(false)
+  const [activityQuery,setActivityQuery]=useState('')
   const [leaderboardTab, setLeaderboardTab] = useState<'weekly' | 'monthly' | 'allTime'>('weekly');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [redeemFeedback, setRedeemFeedback] = useState<string | null>(null);
@@ -343,6 +345,12 @@ export const EcoRewardsDashboard: React.FC = () => {
             </div>
           </div>
 
+          <label className="mb-4 flex items-center gap-2 text-xs font-semibold text-emerald-900">
+            <input type="checkbox" checked={affordable} onChange={e=>setAffordable(e.target.checked)}/>Show rewards within my points balance
+          </label>
+          {affordable&&!REWARD_STORE_ITEMS.some(item=>item.cost<=points)&&<p role="status" className="mb-4 text-sm">
+            Earn {Math.min(...REWARD_STORE_ITEMS.map(item=>item.cost))-points} more points to unlock your first reward.
+          </p>}
           {redeemFeedback && (
             <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 font-semibold flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
@@ -351,7 +359,7 @@ export const EcoRewardsDashboard: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {REWARD_STORE_ITEMS.map((item) => {
+            {REWARD_STORE_ITEMS.filter(item=>!affordable||item.cost<=points).map((item) => {
               const canAfford = points >= item.cost;
               const needed = item.cost - points;
 
@@ -499,7 +507,8 @@ export const EcoRewardsDashboard: React.FC = () => {
             </h3>
 
             <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-              {activities.slice(0, 8).map((act) => (
+              <input type="search" placeholder="Find an activity" aria-label="Find an activity" value={activityQuery} onChange={e=>setActivityQuery(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-sm"/>
+              {activities.filter(a=>a.action.toLowerCase().includes(activityQuery.trim().toLowerCase())).map((act) => (
                 <div key={act.id} className="p-3 bg-stone-50 rounded-xl text-xs space-y-1">
                   <div className="flex items-center justify-between">
                     <p className="font-bold text-slate-900 truncate max-w-[180px]">{act.action}</p>

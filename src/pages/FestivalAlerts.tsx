@@ -1,3 +1,5 @@
+import {SaveItem} from '../components/TravelActions'
+import {todayIndia} from '../services/travelDate'
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, MapPin, Calendar, AlertCircle, Loader, Sparkles, PartyPopper, ChevronDown, ChevronUp } from 'lucide-react';
@@ -35,6 +37,8 @@ const FestivalAlerts: React.FC = () => {
   });
 
   // Sample festivals data for demo (when API doesn't return data)
+  const [filter,setFilter]=useState('')
+  const [following,setFollowing]=useState(false)
   const [busy,setBusy]=useState(false)
   const addReminder=(f:Festival)=>{
     const date=f.date.split('-').join('')
@@ -51,10 +55,10 @@ const FestivalAlerts: React.FC = () => {
     setTimeout(()=>URL.revokeObjectURL(link.href),10000)
   }
   const groupedFestivals = useMemo<GroupedFestivals>(() => {
-    const dataToGroup = festivals;
+    const dataToGroup=festivals.filter(f=>(!following||subscribedFestivals.includes(f._id))&&
+      [f.name,f.region,f.location,f.date].join(' ').toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.date.localeCompare(b.date));
     
-    const now = new Date();
-    const currentIndex = now.getFullYear() * 12 + now.getMonth();
+    const currentIndex=todayIndia().slice(0,7)
     return dataToGroup.reduce<GroupedFestivals>(
       (acc, fest) => {
         const festDate = new Date(fest.date+'T12:00:00');
@@ -62,8 +66,7 @@ const FestivalAlerts: React.FC = () => {
           acc.upcoming.push(fest);
           return acc;
         }
-        const festIndex = festDate.getFullYear() * 12 + festDate.getMonth();
-        const diff = festIndex - currentIndex;
+        const diff=fest.date.slice(0,7).localeCompare(currentIndex)
         if (diff === -1) acc.past.push(fest);
         else if (diff === 0) acc.current.push(fest);
         else if (diff === 1) acc.upcoming.push(fest);
@@ -73,7 +76,7 @@ const FestivalAlerts: React.FC = () => {
       },
       { past: [], current: [], upcoming: [] }
     );
-  }, [festivals]);
+  }, [festivals,following,filter,subscribedFestivals]);
 
   const regions = [
     'All',
@@ -215,7 +218,12 @@ const FestivalAlerts: React.FC = () => {
           {/* ══════════════════════════════════════════════════════════════════════════════
               FESTIVALS TIMELINE
           ══════════════════════════════════════════════════════════════════════════════ */}
-          {festivals.length === 0 ? (
+          <div className="mb-6 flex flex-wrap items-center gap-4">
+            <input type="search" value={filter} placeholder="Festival, city or date" aria-label="Search festival alerts"
+              onChange={e=>setFilter(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-purple-100 px-4 py-2 text-sm"/>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={following} onChange={e=>setFollowing(e.target.checked)}/>My subscriptions</label>
+          </div>
+          {!Object.values(groupedFestivals).some(items=>items.length) ? (
             /* Empty State */
             <div className="backdrop-blur-xl bg-white/60 border border-white/50 rounded-3xl p-16 text-center shadow-xl">
               <div className="relative w-24 h-24 mx-auto mb-6">
@@ -367,6 +375,10 @@ const FestivalAlerts: React.FC = () => {
                                         </div>
                                       </div>
 
+                                      <div className="mt-4 flex flex-wrap items-center gap-3">
+                                        <SaveItem item={{kind:'Festival',title:festival.name,city:festival.location||festival.region,date:festival.date,body:festival.description,path:'/festival-alerts'}}/>
+                                        {festival.date>=todayIndia()&&festival.location&&<button className="bg-transparent text-xs text-teal-800 underline" onClick={()=>navigate('/planner?to='+encodeURIComponent(festival.location)+'&date='+festival.date)}>Plan visit</button>}
+                                      </div>
                                       {/* Subscribe Button */}
                                       <button
                                         disabled={busy||(!isSubscribed&&festival.date<new Date(Date.now()+19800000).toISOString().slice(0,10))}

@@ -1,3 +1,4 @@
+import {SaveItem,ReadAloud,AskSarthi} from '../components/TravelActions'
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -831,16 +832,23 @@ export const ARGuide: React.FC = () => {
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {(monumentResult.nearbySpots || []).map((spot, idx) => (
-                        <div key={idx} className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-slate-800 flex items-center gap-2">
+                        <a key={idx} href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(spot.replace(/\s*\([\d.]+ km\)$/i,'')+', '+monumentResult.location)} target="_blank" rel="noreferrer" className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-teal-800 underline flex items-center gap-2">
                           <MapPin size={13} className="text-amber-600 shrink-0" />
                           <span className="font-semibold">{spot}</span>
-                        </div>
+                        </a>
                       ))}
                     </div>
                   </div>
                 )}
               </div>
 
+              <div className="flex flex-wrap gap-2 px-5 pb-4">
+                <SaveItem item={{kind:'Monument',title:monumentResult.name,city:monumentResult.location.split(',')[0],
+                  body:[monumentResult.location,monumentResult.era,monumentResult.history,...monumentResult.funFacts,...(monumentResult.nearbySpots||[])].filter(Boolean).join('\n')}}/>
+                <ReadAloud value={activeTab==='facts'?monumentResult.funFacts.join('. '):activeTab==='nearby'?monumentResult.nearbySpots?.join('. ')||monumentResult.location:monumentResult.history}/>
+                <AskSarthi question={'How should I visit '+monumentResult.name+' in '+monumentResult.location+' and what else is nearby?'}/>
+                <Link to={'/planner?to='+encodeURIComponent(monumentResult.location.split(',')[0])} className="px-2 py-1.5 text-xs font-semibold text-teal-800 underline">Plan visit</Link>
+              </div>
               {/* Clean Action Bar */}
               <div className="bg-stone-50 p-5 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <button

@@ -27,6 +27,7 @@ const AllCities = lazy(() => import("./pages/AllCities"));
 const Lucknow = lazy(() => import("./pages/Lucknow"));
 const Festivals = lazy(() => import("./pages/Festivals"));
 const Sustainable = lazy(() => import("./pages/Sustainable"));
+const SavedTrips=lazy(()=>import('./pages/SavedTrips'));
 const GreenRoutePlanner = lazy(() => import("./pages/GreenRoutePlanner"));
 const TrackLocation = lazy(() => import('./pages/TrackLocation'));
 const SafetyDashboard = lazy(() => import("./pages/SafetyDashboard"));
@@ -90,6 +91,7 @@ const App: React.FC = () => {
                   <Route path="/ar" element={<ARGuide />} />
                   <Route path="/travelhub" element={<TravelHub />} />
                   <Route path="/travel-hub" element={<TravelHub />} />
+                  <Route path="/saved" element={<SavedTrips />} />
                   <Route path="/cities" element={<AllCities />} />
                   <Route path="/city/lucknow" element={<Lucknow />} />
                   <Route path="/festivals" element={<Festivals />} />

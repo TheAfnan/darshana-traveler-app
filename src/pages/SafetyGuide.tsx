@@ -8,11 +8,11 @@ const SafetyGuide: React.FC = () => {
     {
       icon: <AlertTriangle className="w-8 h-8 text-red-500" />,
       title: "Emergency SOS",
-      description: "One-tap emergency response system that instantly alerts authorities and your trusted contacts.",
+      description: "Open your phone dialler for 112, the emergency number in India.",
       usage: [
         "Tap the big red SOS button in the Safety Dashboard.",
         "A 5-second countdown will begin (to prevent accidental triggers).",
-        "Once activated, it calls 112 and shares your live location via SMS/WhatsApp."
+        "Complete the call in your dialler. To notify a trusted contact, use Share Location separately."
       ]
     },
     {
@@ -20,9 +20,9 @@ const SafetyGuide: React.FC = () => {
       title: "Live Location Tracking",
       description: "Share your real-time location with friends and family so they can watch over you.",
       usage: [
-        "Click 'Share Location' in the Women Safety tab.",
-        "Copy the unique tracking link or share directly via WhatsApp.",
-        "Your contacts can see your movement on a map in real-time."
+        "Tap Share Location for five minutes of updates or use GPS Compass → Share pin to send just one location.",
+        "Send the link only to someone you trust. Anyone with the link can see your location.",
+        "Keep the screen open with GPS and internet enabled. Updates last up to five minutes. Tap Stop sharing to end them early."
       ]
     },
     {
@@ -31,18 +31,18 @@ const SafetyGuide: React.FC = () => {
       description: "Escape uncomfortable situations by triggering a realistic fake incoming call.",
       usage: [
         "Tap the 'Fake Call' button.",
-        "Your phone will ring like a normal call.",
+        "An incoming call screen appears. No call is placed.",
         "Pick up and pretend to talk to excuse yourself from the situation."
       ]
     },
     {
       icon: <Map className="w-8 h-8 text-green-500" />,
-      title: "Offline Wilderness Maps",
-      description: "Navigate safely even without internet in remote areas like forests or mountains.",
+      title: "GPS and compass",
+      description: "Check your position when GPS is available. Download a separate offline map before leaving network coverage.",
       usage: [
-        "Go to the 'Forest Safety' tab.",
-        "View your GPS location on the offline-ready map.",
-        "Check your compass heading and altitude."
+        "Open GPS Compass and grant location access.",
+        "Check the accuracy estimate before copying your coordinates. Map tiles need a connection.",
+        "A dash means the device has no usable reading. Use a reliable compass for navigation."
       ]
     },
     {
@@ -51,8 +51,8 @@ const SafetyGuide: React.FC = () => {
       description: "Quick access to your critical medical info and nearby healthcare facilities.",
       usage: [
         "Set up your Medical ID in the 'Medical Safety' tab.",
-        "In an emergency, first responders can view your blood group and allergies.",
-        "Use 'Find Hospital' to locate the nearest emergency room."
+        "This information stays in the browser. Show the screen to a responder if needed.",
+        "Find Hospital opens a map search. Call 112 in an emergency."
       ]
     }
   ];

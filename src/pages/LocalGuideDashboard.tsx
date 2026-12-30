@@ -38,6 +38,8 @@ interface BookingRequest {
 
 export const LocalGuideDashboard: React.FC = () => {
   const [activeGuide, setActiveGuide] = useState<Guide | null>(null);
+  const [inboxQuery,setInboxQuery]=useState('')
+  const [inboxStatus,setInboxStatus]=useState('')
   const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [dailyRate, setDailyRate] = useState<number>(1800);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -163,7 +165,14 @@ export const LocalGuideDashboard: React.FC = () => {
               </div>
 
               <div className="space-y-3">
-                {bookings.map((booking) => (
+                <div className="flex flex-wrap gap-2">
+                  <input type="search" aria-label="Find inquiries" placeholder="Traveler or tour date" value={inboxQuery} onChange={e=>setInboxQuery(e.target.value)} className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"/>
+                  <select value={inboxStatus} aria-label="Inquiry status" onChange={e=>setInboxStatus(e.target.value)} className="rounded-xl border p-2 text-sm">
+                    <option value="">All inquiries</option>
+                    {Array.from(new Set(bookings.map(b=>b.status))).map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                {bookings.filter(b=>(!inboxStatus||b.status===inboxStatus)&&[b.travelerName,b.date,b.id].join(' ').toLowerCase().includes(inboxQuery.trim().toLowerCase())).sort((a,b)=>a.date.localeCompare(b.date)).map((booking) => (
                   <div
                     key={booking.id}
                     className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-3"

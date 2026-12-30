@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type L from 'leaflet';
-import { 
-  ZoomIn, 
-  ZoomOut, 
-  Crosshair, 
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import {
+  ZoomIn,
+  ZoomOut,
+  Crosshair,
   Layers,
   MapPin,
   Navigation,
@@ -19,11 +20,10 @@ interface EcoMapPanelProps {
   originLabel: string;
 }
 
-// Declare Leaflet types
-declare global {
-  interface Window {
-    L: typeof import('leaflet');
-  }
+function popup(text:string){
+  const label=document.createElement('strong')
+  label.textContent=text
+  return label
 }
 
 const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
@@ -48,45 +48,21 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
 
-    // Load Leaflet CSS
-    if (!document.querySelector('link[href*="leaflet"]')) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      document.head.appendChild(link);
-    }
+    // Create map
+    const map = L.map(mapRef.current, {
+      center: [defaultCenter.lat, defaultCenter.lng],
+      zoom: defaultZoom,
+      zoomControl: false,
+    });
 
-    // Load Leaflet JS
-    if (!window.L) {
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.onload = () => initializeMap();
-      document.head.appendChild(script);
-    } else {
-      initializeMap();
-    }
+    // Add tile layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
 
-    function initializeMap() {
-      if (!mapRef.current || !window.L) return;
-
-      const L = window.L;
-      
-      // Create map
-      const map = L.map(mapRef.current, {
-        center: [defaultCenter.lat, defaultCenter.lng],
-        zoom: defaultZoom,
-        zoomControl: false,
-      });
-
-      // Add tile layer
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
-
-      mapInstanceRef.current = map;
-      setMapReady(true);
-    }
+    mapInstanceRef.current = map;
+    setMapReady(true);
 
     return () => {
       if (mapInstanceRef.current) {
@@ -98,9 +74,11 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
 
   // Update map when user location changes
   useEffect(() => {
-    if (!mapReady || !mapInstanceRef.current || !window.L) return;
+    if (!mapReady || !mapInstanceRef.current) return;
 
-    const L = window.L;
+    if(routeResult)return
+    routeLineRef.current?.remove()
+    routeLineRef.current=null
     const map = mapInstanceRef.current;
 
     // Clear existing markers
@@ -130,8 +108,8 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
 
       const marker = L.marker([locationToShow.lat, locationToShow.lng], { icon: userIcon })
         .addTo(map)
-        .bindPopup(`<b>${originLabel || 'You are here'}</b>`);
-      
+        .bindPopup(popup(originLabel || 'You are here'));
+
       markersRef.current.push(marker);
 
       // Center map on user location if no route
@@ -143,9 +121,8 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
 
   // Draw route when result changes
   useEffect(() => {
-    if (!mapReady || !mapInstanceRef.current || !window.L || !routeResult) return;
+    if (!mapReady || !mapInstanceRef.current || !routeResult) return;
 
-    const L = window.L;
     const map = mapInstanceRef.current;
 
     // Clear existing route
@@ -171,12 +148,12 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
     });
 
     const originMarker = L.marker(
-      [routeResult.originCoords.lat, routeResult.originCoords.lng], 
+      [routeResult.originCoords.lat, routeResult.originCoords.lng],
       { icon: originIcon }
     )
       .addTo(map)
-      .bindPopup(`<b>Start:</b> ${routeResult.originLabel}`);
-    
+      .bindPopup(popup('Start · '+routeResult.originLabel));
+
     markersRef.current.push(originMarker);
 
     // Create destination marker (B)
@@ -192,17 +169,17 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
     });
 
     const destMarker = L.marker(
-      [routeResult.destinationCoords.lat, routeResult.destinationCoords.lng], 
+      [routeResult.destinationCoords.lat, routeResult.destinationCoords.lng],
       { icon: destIcon }
     )
       .addTo(map)
-      .bindPopup(`<b>End:</b> ${routeResult.destinationLabel}<br><small>${routeResult.distanceKm} km</small>`);
-    
+      .bindPopup(popup(routeResult.destinationLabel+' · '+routeResult.distanceKm+' km'));
+
     markersRef.current.push(destMarker);
 
     // Draw route polyline with gradient effect
     const routeCoords = routeResult.coordinates.map(c => [c.lat, c.lng] as [number, number]);
-    
+
     // Create eco-themed polyline
     const routeLine = L.polyline(routeCoords, {
       color: '#10b981', // Emerald green
@@ -237,33 +214,32 @@ const EcoMapPanel: React.FC<EcoMapPanelProps> = ({
     if (!mapInstanceRef.current) return;
 
     if (routeResult) {
-      const L = window.L;
       const bounds = L.latLngBounds([
         [routeResult.originCoords.lat, routeResult.originCoords.lng],
         [routeResult.destinationCoords.lat, routeResult.destinationCoords.lng],
       ]);
       mapInstanceRef.current.fitBounds(bounds, { padding: [50, 50] });
-    } else if (userLocation) {
-      mapInstanceRef.current.setView([userLocation.lat, userLocation.lng], 10);
+    } else {
+      const point=originCoords||userLocation
+      mapInstanceRef.current.setView(point||defaultCenter,point?10:defaultZoom);
     }
   };
 
   const toggleMapStyle = () => {
-    if (!mapInstanceRef.current || !window.L) return;
+    if (!mapInstanceRef.current) return;
 
-    const L = window.L;
     const map = mapInstanceRef.current;
 
     // Remove existing tile layer
     map.eachLayer((layer) => {
-      if ((layer as L.TileLayer).getAttribution) {
+      if (layer instanceof L.TileLayer) {
         map.removeLayer(layer);
       }
     });
 
     // Add new tile layer based on style
     const newStyle = mapStyle === 'standard' ? 'satellite' : 'standard';
-    
+
     if (newStyle === 'satellite') {
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Tiles © Esri',

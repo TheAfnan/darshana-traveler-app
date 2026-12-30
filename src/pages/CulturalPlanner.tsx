@@ -1,3 +1,4 @@
+import {DayPlan,makeDays} from '../components/DayPlan'
 import {useAuth} from '../context/AuthContext'
 import {reserve} from '../services/reserve';
 import {todayIndia,nextSeason} from '../services/travelDate';
@@ -72,6 +73,8 @@ const CulturalPlanner: React.FC = () => {
   const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(null);
 
   const stayChoice=selectedStay?plan.budgetStays.find(stay=>stay.name===selectedStay):plan.budgetStays[0]
+  const [length,setLength]=useState(2)
+  const days=Math.max(1,Math.min(length,7,Math.max(plan.hiddenGems.length,plan.seasonalFoods.length)))
   const [refresh,setRefresh]=useState(0)
   useEffect(()=>{
     let active=true
@@ -79,6 +82,7 @@ const CulturalPlanner: React.FC = () => {
     const origin=searchParams.get('from')?.trim()||'Delhi'
     const date=visitDate(searchParams.get('date'))
     setPlannedDate(date)
+    setLength(Math.max(1,Math.min(7,parseInt(searchParams.get('days')||'2',10)||2)))
     setToCity(dest);setFromCity(origin);setTravelDate(date)
     const stay=searchParams.get('stay')?.trim().slice(0,140)
     setSelectedStay(stay||'');setIsBookingModalOpen(!!stay);setConfirmedBookingId(null)
@@ -151,6 +155,10 @@ const CulturalPlanner: React.FC = () => {
       write(plan.currentMonthHighlight.description)
     }
     doc.setTextColor(15,23,42)
+    for(const day of makeDays(plan,plannedDate,days)){
+      write(day.title.replace('·','-'),true)
+      day.lines.forEach(line=>write(line))
+    }
     write('1. Local Festivals & Living Culture',true)
     plan.festivals.forEach(f=>write(`* ${f.name} (${f.dates}): ${f.description} ${f.insiderTip}`))
     write('2. Authentic Hidden Gems & Artisan Trails',true)
@@ -158,6 +166,10 @@ const CulturalPlanner: React.FC = () => {
     write('3. Authentic Street Foods & Must-Try Cuisines',true)
     plan.seasonalFoods.forEach(f=>write(`* ${f.name} @ ${f.famousSpot} (${f.priceRange}): ${f.description}`))
 
+    write('4. Stays and local travel',true)
+    plan.budgetStays.forEach(s=>write(s.name+' - est. Rs. '+s.pricePerNight+' per night'))
+    write(plan.sustainability.recommendedTransit||'Check local transport options.')
+    write('Emergency assistance in India - 112')
     // Save PDF
     doc.save(`DarShana_${plan.destination}_Trip_Plan.pdf`);
   };
@@ -290,6 +302,7 @@ const CulturalPlanner: React.FC = () => {
           </div>
         </div>
 
+        <DayPlan plan={plan} date={plannedDate} days={days} onChange={setLength} loading={isGenerating}/>
         {/* Month Highlight Card (Human-Curated Editorial Note) */}
         {plan.currentMonthHighlight && (
           <div className="bg-gradient-to-br from-amber-50/70 via-white to-stone-50/60 border border-amber-200/70 rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
@@ -389,7 +402,7 @@ const CulturalPlanner: React.FC = () => {
                 ))}
               </div>
             </div>
-            <Link to="/guides" className="pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition group">
+            <Link to={'/guides?q='+encodeURIComponent(plan.destination.split(',')[0])+'&date='+plannedDate} className="pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition group">
               <span>Hire Verified Local Guide</span>
               <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
             </Link>
@@ -575,7 +588,7 @@ const CulturalPlanner: React.FC = () => {
               <Download size={14} /> Download Itinerary PDF
             </button>
             <Link 
-              to="/guides"
+              to={'/guides?q='+encodeURIComponent(plan.destination.split(',')[0])+'&date='+plannedDate}
               className="flex-1 sm:flex-initial px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs"
             >
               <Users size={14} /> Certified Guides

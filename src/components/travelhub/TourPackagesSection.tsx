@@ -1,3 +1,4 @@
+import {SaveItem} from '../TravelActions'
 import {useCheckoutOptions} from '../../services/razorpay'
 import {AvailabilityHint} from '../Booking/AvailabilityHint'
 import {createPortal} from 'react-dom'
@@ -1077,6 +1078,9 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                 {selectedItineraryPackage.title}
               </h3>
               <p className="text-xs text-stone-500 mt-1">{selectedItineraryPackage.subtitle}</p>
+              <div className="mt-3"><SaveItem item={{kind:'Package',title:selectedItineraryPackage.title,city:selectedItineraryPackage.placesCovered[0],
+                body:[selectedItineraryPackage.duration,selectedItineraryPackage.placesCovered.join(' → '),'₹'+selectedItineraryPackage.pricePerPerson+' per traveler'].join('\n'),
+                path:'/travelhub?search='+encodeURIComponent(selectedItineraryPackage.title)}}/></div>
             </div>
             
             {/* Day by Day Plan */}

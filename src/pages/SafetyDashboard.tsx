@@ -6,31 +6,10 @@ import {
   Siren, Share2, Battery, Signal, Plus, Trash2, CheckCircle2,
   Compass, Mountain, Stethoscope, HelpCircle, PhoneCall, X
 } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
+import {CurrentPin,LocationReadout} from '../components/LocationReadout'
 import { Link } from 'react-router-dom';
 
-const MapContainerComp = MapContainer as any;
-const TileLayerComp = TileLayer as any;
 
-// Fix Leaflet icon issue
-const iconUrl = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png';
-const iconShadow = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png';
-
-let DefaultIcon = L.icon({
-    iconUrl,
-    shadowUrl: iconShadow,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
-});
-
-L.Marker.prototype.options.icon = DefaultIcon;
-
-interface Location {
-  lat: number;
-  lng: number;
-}
 
 interface EmergencyContact {
   id: string;
@@ -50,8 +29,6 @@ const DEFAULT_CONTACTS: EmergencyContact[] = [
 
 const SafetyDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'emergency' | 'women' | 'forest' | 'medical'>('emergency');
-  const [compassHeading, setCompassHeading] = useState(0);
-  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
   const [showFakeCall, setShowFakeCall] = useState(false);
   const [fakeCallRinging, setFakeCallRinging] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -83,30 +60,7 @@ const SafetyDashboard: React.FC = () => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
-  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,silentAlert}=useSafety(true,showToast);
-
-  useEffect(() => {
-
-    if ('getBattery' in navigator) {
-      (navigator as any).getBattery().then((battery: any) => {
-        setBatteryLevel(Math.round(battery.level * 100));
-        battery.addEventListener('levelchange', () => {
-          setBatteryLevel(Math.round(battery.level * 100));
-        });
-      });
-    }
-
-    const handleOrientation = (event: DeviceOrientationEvent) => {
-      if (event.alpha) {
-        setCompassHeading(event.alpha);
-      }
-    };
-    window.addEventListener('deviceorientation', handleOrientation);
-
-    return () => {
-      window.removeEventListener('deviceorientation', handleOrientation);
-    };
-  }, []);
+  const {location,seconds,accuracy,altitude,compassHeading,batteryLevel,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,sharePin,silentAlert}=useSafety(true,showToast);
 
   // Siren Effect Hook
   useEffect(() => {
@@ -260,7 +214,7 @@ const SafetyDashboard: React.FC = () => {
             <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
               <Share2 className="w-6 h-6" />
             </div>
-            <span className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing':'Share Location'}</span>
+            <span className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Share Location'}</span>
           </button>
           <button onClick={handleFakeCall} className="bg-slate-900 p-4 rounded-2xl flex flex-col items-center gap-2 hover:bg-slate-800 transition-all border border-slate-800 group">
             <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
@@ -381,7 +335,7 @@ const SafetyDashboard: React.FC = () => {
           {activeTab === 'women' && (
             <div className="space-y-4">
               <div className="bg-rose-500/10 border border-rose-500/30 p-5 rounded-2xl">
-                <h3 className="text-rose-400 font-bold mb-1 uppercase tracking-wider text-xs">Safe Zone Alert</h3>
+                <h3 className="text-rose-400 font-bold mb-1 uppercase tracking-wider text-xs">Emergency message</h3>
                 <p className="text-sm text-slate-300 mb-4">Share an urgent message with someone you choose.</p>
                 <button 
                   onClick={silentAlert}
@@ -392,8 +346,8 @@ const SafetyDashboard: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center">
-                  <div className="text-3xl font-bold text-emerald-400">12</div>
-                  <div className="text-xs text-slate-400 mt-1">Safe Zones Nearby</div>
+                  <a href="https://www.google.com/maps/search/?api=1&query=police+station+near+me" target="_blank" rel="noreferrer"
+                            className="text-sm font-bold text-emerald-400 underline">Find nearby police stations</a>
                 </div>
                 <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-center">
                   <div className="text-3xl font-bold text-rose-400">1091</div>
@@ -405,21 +359,10 @@ const SafetyDashboard: React.FC = () => {
 
           {activeTab === 'forest' && (
             <div className="space-y-4">
+                <LocationReadout sharePin={sharePin} point={location} accuracy={accuracy}/>
               <div className="h-56 bg-slate-950 rounded-2xl overflow-hidden relative border border-slate-800 shadow-inner">
                 {location ? (
-                  <MapContainerComp 
-                    center={[location.lat, location.lng]} 
-                    zoom={14} 
-                    style={{ height: '100%', width: '100%' }}
-                  >
-                    <TileLayerComp
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      attribution='&copy; OpenStreetMap contributors'
-                    />
-                    <Marker position={[location.lat, location.lng]}>
-                      <Popup>You are here!</Popup>
-                    </Marker>
-                  </MapContainerComp>
+                  <CurrentPin point={location}/>
                 ) : (
                   <div className="flex items-center justify-center h-full text-slate-500 text-sm">
                     Waiting for GPS permission or a signal…
@@ -432,14 +375,14 @@ const SafetyDashboard: React.FC = () => {
                     <Compass className="text-blue-400" />
                     <span className="text-xs text-slate-300">Compass Heading</span>
                   </div>
-                  <span className="font-mono text-lg font-bold text-blue-400">{Math.round(compassHeading)}°</span>
+                  <span className="font-mono text-lg font-bold text-blue-400">{compassHeading===null?'—':compassHeading+'°'}</span>
                 </div>
                 <div className="flex justify-between items-center bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
                   <div className="flex items-center gap-2">
                     <Mountain className="text-emerald-400" />
                     <span className="text-xs text-slate-300">Altitude</span>
                   </div>
-                  <span className="font-mono text-lg font-bold text-emerald-400">~450m</span>
+                  <span className="font-mono text-lg font-bold text-emerald-400">{altitude==null?'—':altitude+' m'}</span>
                 </div>
               </div>
             </div>

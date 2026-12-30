@@ -1,3 +1,5 @@
+import {useLocation} from 'react-router-dom'
+import {SaveItem,ReadAloud} from '../components/TravelActions'
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { 
   AlertCircle, 
@@ -59,7 +61,8 @@ const Assistant: React.FC = () => {
         : 'Namaste! I am Sarthi, your AI travel companion. 🙏\n\nAsk me anything about traveling across India, cultural destinations, safety, local food, or itineraries!' 
     }
   ]);
-  const [input, setInput] = useState('');
+  const {state}=useLocation()
+  const [input, setInput] = useState(()=>typeof state?.question==='string'?state.question.slice(0,1800):'');
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [listening, setListening] = useState(false);
@@ -489,7 +492,7 @@ const Assistant: React.FC = () => {
 
         {/* Messages Scroll Area */}
         <div role="log" aria-label="Sarthi messages" className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 bg-[#faf9f6]">
-          {messages.map((msg) => {
+          {messages.map((msg,index) => {
             const isAi = msg.role === 'model';
             return (
               <div key={msg.id} className={`flex ${isAi ? 'justify-start' : 'justify-end'}`}>
@@ -517,6 +520,10 @@ const Assistant: React.FC = () => {
                     </div>
                   )}
 
+                  {isAi&&msg.id!==0&&<div className="mt-2 flex flex-wrap gap-2">
+                    <SaveItem item={{kind:'Sarthi',title:messages[index-1]?.role==='user'?messages[index-1].text.slice(0,90):'Sarthi answer',body:msg.translatedText||msg.text,path:'/assistant'}}/>
+                    <ReadAloud value={msg.translatedText||msg.text}/>
+                  </div>}
                   {/* Actions: Translate Button + Feedback (AI only) */}
                   {isAi && (
                     <div className="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between text-xs">

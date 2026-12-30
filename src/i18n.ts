@@ -15,4 +15,7 @@ i18n
     interpolation: { escapeValue: false },
   });
 
+document.documentElement.lang=i18n.language
+i18n.on('languageChanged',language=>{document.documentElement.lang=language})
+
 export default i18n;

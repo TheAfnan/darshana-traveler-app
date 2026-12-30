@@ -1,3 +1,4 @@
+import {SaveItem} from '../components/TravelActions'
 import React, { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { 
@@ -148,6 +149,8 @@ const GreenRoutePlannerPage: React.FC = () => {
               onOriginChange={handleOriginChange}
             />
 
+            {routeResult&&<SaveItem item={{kind:'Route',title:routeResult.originLabel+' → '+routeResult.destinationLabel+' · '+routeResult.mode,
+              body:routeResult.distanceKm+' km · '+routeResult.duration+' · estimated '+routeResult.emissionsKg+' kg CO₂',path:'/green-route-planner'}}/>}
             {/* Results Card */}
             {routeResult && (
               <RouteResultCard

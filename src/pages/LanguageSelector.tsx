@@ -12,7 +12,7 @@ interface Language {
 const LanguageSelector: React.FC = () => {
   const { isAuthenticated, user, updateUser } = useAuth();
   const { i18n,t } = useTranslation();
-  const [languages, setLanguages] = useState<Language[]>([]);
+  const [languages, setLanguages] = useState<Language[]>([{code:'en',name:'English'},{code:'hi',name:'हिन्दी'}]);
   const [selectedLanguage, setSelectedLanguage] = useState(
     user?.preferredLanguage || localStorage.getItem('language') || 'en'
   );
@@ -32,7 +32,7 @@ const LanguageSelector: React.FC = () => {
         const response = await languageApi.getAvailableLanguages();
         if (response.success && response.data) {
           const data = response.data as any;
-          setLanguages(data.languages || []);
+          if(data.languages?.length)setLanguages(data.languages);
         } else {
           setError((response as any).error || 'Failed to fetch languages');
         }
@@ -107,6 +107,7 @@ const LanguageSelector: React.FC = () => {
           <div className="space-y-3">
             {languages.map((language) => (
               <button
+                aria-pressed={selectedLanguage===language.code}
                 key={language.code}
                 onClick={() => handleLanguageChange(language.code)}
                 disabled={isSaving}
@@ -133,6 +134,7 @@ const LanguageSelector: React.FC = () => {
           </div>
         </div>
 
+        <p role="status" className="mt-4 text-sm text-green-800">{selectedLanguage==='hi'?'हिन्दी चुनी गई है।':'English selected.'}</p>
         {/* Info Box */}
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
           <h3 className="font-bold text-blue-900 mb-2">About Language Settings</h3>

@@ -1,3 +1,6 @@
+import {SaveItem} from '../components/TravelActions'
+import {useSearchParams} from 'react-router-dom'
+import {todayIndia} from '../services/travelDate'
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -44,13 +47,18 @@ const POPULAR_DESTINATIONS = [
 export const GuideListing: React.FC = () => {
   // Initialize synchronously with instant data so user never sees blank or waiting screen!
   const [guides, setGuides] = useState<Guide[]>(() => fetchAllApprovedGuidesSync());
-  const [searchQuery, setSearchQuery] = useState('');
+  const [params]=useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(params.get('q')||'');
+  const [language,setLanguage]=useState('')
+  const [maxRate,setMaxRate]=useState('')
+  const [onlyVerified,setOnlyVerified]=useState(false)
+  const languages=Array.from(new Set(guides.flatMap(g=>g.languages))).sort()
   const [selectedDestination, setSelectedDestination] = useState('All India');
   const [sortBy, setSortBy] = useState<'rating' | 'experience' | 'price-low' | 'price-high'>('rating');
 
   // Booking / Modal State
   const [selectedGuide, setSelectedGuide] = useState<Guide | null>(null);
-  const [bookingDate, setBookingDate] = useState('');
+  const [bookingDate, setBookingDate] = useState(()=>params.get('date')>=todayIndia()?params.get('date'):'');
   const [travelersCount, setTravelersCount] = useState(2);
   const [bookingMessage, setBookingMessage] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
@@ -87,7 +95,8 @@ export const GuideListing: React.FC = () => {
         guide.location.toLowerCase().includes(selectedDestination.toLowerCase())
       );
 
-      return matchesSearch && matchesCity;
+      return matchesSearch && matchesCity && (!language||guide.languages.includes(language))
+        && (!maxRate||guide.pricePerDay<=Number(maxRate))&&(!onlyVerified||guide.verified);
     }).sort((a, b) => {
       if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
       if (sortBy === 'experience') return (b.experience || 0) - (a.experience || 0);
@@ -95,7 +104,7 @@ export const GuideListing: React.FC = () => {
       if (sortBy === 'price-high') return (b.pricePerDay || 0) - (a.pricePerDay || 0);
       return 0;
     });
-  }, [guides, searchQuery, selectedDestination, sortBy]);
+  }, [guides, searchQuery, selectedDestination, sortBy, language, maxRate, onlyVerified]);
 
   const trendingGuides = useMemo(() => guides.slice(0, 5), [guides]);
   const featuredGuide = filteredGuides[0];
@@ -291,6 +300,17 @@ export const GuideListing: React.FC = () => {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-3 text-xs text-stone-700">
+            <select className="rounded-xl border border-stone-200 bg-white px-3 py-2" aria-label="Guide language"
+              value={language} onChange={e=>setLanguage(e.target.value)}>
+              <option value="">All languages</option>
+              {languages.map(l=><option key={l}>{l}</option>)}
+            </select>
+            <input aria-label="Maximum guide fee per day" placeholder="Max ₹ per day" className="w-32 rounded-xl border border-stone-200 px-3 py-2" type="number" min="0"
+              value={maxRate} onChange={e=>setMaxRate(e.target.value)}/>
+            <label className="flex items-center gap-2"><input checked={onlyVerified} onChange={e=>setOnlyVerified(e.target.checked)} type="checkbox"/>Verified only</label>
+            <span role="status">{filteredGuides.length} {filteredGuides.length===1?'match':'matches'}</span>
+          </div>
           {/* City Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none" style={{ scrollbarWidth: 'none' }}>
             {POPULAR_DESTINATIONS.map((dest) => (
@@ -337,7 +357,7 @@ export const GuideListing: React.FC = () => {
             </div>
             <button
               onClick={() => {
-                setSearchQuery('');
+                setSearchQuery('');setLanguage('');setMaxRate('');setOnlyVerified(false)
                 setSelectedDestination('All India');
               }}
               className="px-5 py-2.5 bg-slate-900 text-white text-xs font-semibold rounded-xl transition cursor-pointer shadow-sm"
@@ -405,7 +425,7 @@ export const GuideListing: React.FC = () => {
                       </span>
                     ))}
                     <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 text-[11px] font-medium rounded-lg flex items-center gap-1">
-                      <Zap size={11} /> Replies in {featuredGuide.responseTime || '< 1h'}
+                      <Zap size={11} /> {featuredGuide.verified&&featuredGuide.responseTime?'Replies in '+featuredGuide.responseTime:featuredGuide.verified?'Verified guide':'Example profile'}
                     </span>
                   </div>
 
@@ -575,6 +595,7 @@ export const GuideListing: React.FC = () => {
                   <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
                     {selectedGuide.bio}
                   </p>
+                  <SaveItem item={{kind:'Guide',title:selectedGuide.name,city:selectedGuide.location,body:[selectedGuide.verified?'Verified guide':'Example profile for guide matching',selectedGuide.languages.join(', '),selectedGuide.specialties.join(', '),'₹'+selectedGuide.pricePerDay+'/day'].join('\n'),path:'/guides?q='+encodeURIComponent(selectedGuide.name)}}/>
                 </div>
 
                 {/* Details */}

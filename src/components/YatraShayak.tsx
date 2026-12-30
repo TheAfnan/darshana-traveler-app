@@ -1,3 +1,4 @@
+import {SaveItem,ReadAloud} from './TravelActions'
 import { Bot, Compass, Loader2, MessageCircle, RefreshCw, Send, Shield, Sparkles, User, X, Key, CheckCircle2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -56,6 +57,8 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
       setShowKeyModal(false);
     }, 1000);
   };
+
+  useEffect(()=>{if(location.pathname==='/saved')setIsOpen(false)},[location.pathname])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -160,7 +163,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
       {!isOpen && (
         <div className="flex flex-col items-end animate-bounce-slow">
           <div 
-            className="bg-slate-900/95 backdrop-blur-xl border border-amber-500/30 py-2.5 px-4 rounded-2xl shadow-xl mb-2 flex items-center gap-2.5 hover:border-amber-400 transition-all cursor-pointer"
+            className={'bg-slate-900/95 backdrop-blur-xl border border-amber-500/30 py-2.5 px-4 rounded-2xl shadow-xl mb-2 items-center gap-2.5 hover:border-amber-400 transition-all cursor-pointer '+(['/saved','/safety','/sustainable','/green-route-planner'].includes(location.pathname)?'hidden sm:flex':'flex')}
             onClick={() => setIsOpen(true)}
           >
             <div className="relative">
@@ -329,6 +332,10 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
                       : 'bg-slate-900 border border-white/10 text-slate-200 rounded-tl-none'
                   }`}>
                     {isUser ? <p className="leading-relaxed">{msg.text}</p> : renderFormattedMessage(msg.text)}
+                    {!isUser&&index>0&&<div className="mt-2 flex flex-wrap gap-1">
+                      <SaveItem item={{kind:'Sarthi',title:history[index-1].text.slice(0,90),body:msg.text,path:'/assistant'}}/>
+                      <ReadAloud value={msg.text}/>
+                    </div>}
                     <span className={`text-[9px] block mt-1.5 opacity-60 ${isUser ? 'text-right text-amber-100' : 'text-left text-slate-400'}`}>
                       {msg.time}
                     </span>

@@ -1,3 +1,4 @@
+import {useTravelList} from '../hooks/useTravelList'
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, Mail, User, Phone, LogOut, AlertCircle, CheckCircle, Loader } from 'lucide-react';
@@ -5,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { userApi } from '../services/api';
 
 const Profile = () => {
+  const {list}=useTravelList()
   const navigate = useNavigate();
   const { user, logout, isAuthenticated, updateUser, deleteAccount } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
@@ -128,6 +130,10 @@ const Profile = () => {
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900">My Profile</h1>
           <p className="text-gray-600 mt-2">Manage your account settings and preferences</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800" onClick={()=>navigate('/saved')}>Saved Trips ({list.items.length})</button>
+            {user?.city&&<button className="rounded-lg bg-white px-3 py-2 text-sm text-teal-800" onClick={()=>navigate('/planner?from='+encodeURIComponent(user.city))}>Plan from {user.city}</button>}
+          </div>
         </div>
 
         {/* Error Alert */}

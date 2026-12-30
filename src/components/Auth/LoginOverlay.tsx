@@ -9,19 +9,19 @@ const LoginOverlay: React.FC = () => {
   const location = useLocation();
 
   useEffect(() => {
+    setShowModal(false)
     // If logged in → hide modal
     if (isAuthenticated) {
-      setShowModal(false);
       return;
     }
 
     // If user is on login/register or guide flows → don't show modal
     if (
-      location.pathname.startsWith('/reset-password') || location.pathname === '/forgot-password' || location.pathname.toLowerCase() === '/login' ||
+      location.pathname==='/saved' || location.pathname==='/safety' ||
+      location.pathname.startsWith('/track/') || location.pathname.startsWith('/reset-password') || location.pathname === '/forgot-password' || location.pathname.toLowerCase() === '/login' ||
       location.pathname.toLowerCase() === '/register' ||
       location.pathname.toLowerCase().includes('guide')
     ) {
-      setShowModal(false);
       return;
     }
 
@@ -33,9 +33,18 @@ const LoginOverlay: React.FC = () => {
         // The email field takes focus when the prompt opens. Don't redirect
         // keystrokes from an active booking form, chat or reservation dialog.
         if (document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+        if (document.querySelector('[role="dialog"], dialog[open]')) return;
         setShowModal(true);
-      }, 700);
-      return () => clearTimeout(timer);
+      }, 5000);
+      // Once a guest starts using the page, leave the manual login action available.
+      const cancelPrompt = () => clearTimeout(timer);
+      window.addEventListener('pointerdown', cancelPrompt, { capture: true, once: true });
+      window.addEventListener('keydown', cancelPrompt, { capture: true, once: true });
+      return () => {
+        cancelPrompt();
+        window.removeEventListener('pointerdown', cancelPrompt, true);
+        window.removeEventListener('keydown', cancelPrompt, true);
+      };
     }
   }, [isAuthenticated, location.pathname]);
 

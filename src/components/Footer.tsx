@@ -20,17 +20,25 @@ const WeatherWidget: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const currentRequest=React.useRef<AbortController>()
   const fetchWeather = async (searchCity: string) => {
     if (!searchCity.trim()) return;
+    currentRequest.current?.abort()
+    const controller=new AbortController()
+    currentRequest.current=controller
+    const timer=setTimeout(()=>controller.abort(),10000)
+    const options={signal:controller.signal}
     setLoading(true);
     setError("");
     
     try {
       // 1. Geocoding
       const geoRes = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchCity)}&count=1&language=en&format=json`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchCity)}&count=1&language=en&format=json`,options
       );
+      if(!geoRes.ok)throw Error()
       const geoJson = await geoRes.json();
+      if(controller.signal.aborted)throw Error()
 
       if (!geoJson.results || geoJson.results.length === 0) {
         setError("City not found");
@@ -44,20 +52,24 @@ const WeatherWidget: React.FC = () => {
 
       // 2. Weather
       const res = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`
+        `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`,options
       );
       const json = await res.json();
+      if(!res.ok||controller.signal.aborted||!Number.isFinite(json.current_weather?.temperature))throw Error()
       if (json.current_weather) {
         setWeather({
             temp: Math.round(json.current_weather.temperature),
             condition: getWeatherCondition(json.current_weather.weathercode)
         });
       }
-    } catch (e) {
-      console.error(`Error fetching weather for ${searchCity}`, e);
-      setError("Error");
+    } catch {
+      if(currentRequest.current===controller){
+        setWeather(null)
+        setError('Unavailable')
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(timer)
+      if(currentRequest.current===controller)setLoading(false)
     }
   };
 
@@ -76,6 +88,7 @@ const WeatherWidget: React.FC = () => {
 
   useEffect(() => {
     fetchWeather("New Delhi");
+    return ()=>{currentRequest.current?.abort();currentRequest.current=undefined}
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -94,20 +107,21 @@ const WeatherWidget: React.FC = () => {
                     <CloudSun size={20} className="text-orange-400" />
                 </div>
                 <div>
-                    <h4 className="font-semibold text-white">Travel Forecast</h4>
+                    <h4 className="font-semibold text-slate-900">Travel Forecast</h4>
                     <p className="text-xs text-primary-400">Check weather before you travel</p>
                 </div>
             </div>
 
             {/* Controls & Display */}
-            <form onSubmit={handleSearch} className="flex items-center gap-2 bg-primary-900/50 p-1.5 rounded-xl border border-primary-800/50">
+            <form onSubmit={handleSearch} className="flex flex-wrap justify-center items-center gap-2 bg-primary-900/50 p-1.5 rounded-xl border border-primary-800/50">
                 
                 {/* Search Input */}
                 <div className="relative flex items-center">
                     <input 
                         type="text"
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
+                        aria-label="Weather city"
+                        onChange={e=>{currentRequest.current?.abort();currentRequest.current=undefined;setWeather(null);setError("");setLoading(false);setCity(e.target.value)}}
                         placeholder="Enter city..."
                         className="bg-transparent text-primary-200 text-sm font-medium focus:outline-none py-2 pl-3 pr-2 w-32 sm:w-40 border-r border-primary-700/50 placeholder:text-primary-600"
                     />
@@ -127,10 +141,10 @@ const WeatherWidget: React.FC = () => {
                     {loading ? (
                         <Loader2 size={18} className="animate-spin text-primary-400" />
                     ) : error ? (
-                        <span className="text-xs text-red-400">{error}</span>
+                        <span className="text-xs text-rose-700">{error}</span>
                     ) : weather ? (
                         <>
-                            <span className="text-xl font-bold text-white">{weather.temp}°C</span>
+                            <span className="text-xl font-bold text-slate-900">{weather.temp}°C</span>
                             <span className="text-xs text-primary-400 font-medium whitespace-nowrap hidden sm:inline">{weather.condition}</span>
                         </>
                     ) : (
@@ -147,12 +161,12 @@ const WeatherWidget: React.FC = () => {
 
 const Footer: React.FC = () => {
   return (
-    <footer className="bg-primary-900 text-primary-300 pt-12 pb-6">
+    <footer className="bg-primary-900 text-primary-300 pt-12 pb-6 text-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
         
         {/* Brand */}
         <div className="space-y-4">
-          <h2 className="text-2xl font-serif font-bold text-white">DarShana</h2>
+          <h2 className="text-2xl font-serif font-bold text-slate-900">DarShana</h2>
           <p className="text-sm text-primary-400">
             Discover the soul of India through AI-powered experiences. From the Himalayas to the Indian Ocean, find your perfect journey.
           </p>
@@ -165,18 +179,18 @@ const Footer: React.FC = () => {
 
         {/* Quick Links */}
         <div>
-          <h3 className="text-white font-semibold mb-4">Explore</h3>
+          <h3 className="text-slate-900 font-semibold mb-4">Explore</h3>
           <ul className="space-y-2 text-sm">
-            <li><a href="#/ar-guide" className="hover:text-primary-400">AR Monument Guide</a></li>
-            <li><a href="#/planner" className="hover:text-primary-400">Cultural Planner</a></li>
-            <li><a href="#/festivals" className="hover:text-primary-400">Festival Calendar</a></li>
-            <li><a href="#/sustainable" className="hover:text-primary-400">Eco-Planner</a></li>
+            <li><a href="#/ar-guide" className="text-teal-800 hover:underline">AR Monument Guide</a></li>
+            <li><a href="#/planner" className="text-teal-800 hover:underline">Cultural Planner</a></li>
+            <li><a href="#/festivals" className="text-teal-800 hover:underline">Festival Calendar</a></li>
+            <li><a href="#/sustainable" className="text-teal-800 hover:underline">Eco-Planner</a></li>
           </ul>
         </div>
 
         {/* Services */}
         <div>
-          <h3 className="text-white font-semibold mb-4">Services</h3>
+          <h3 className="text-slate-900 font-semibold mb-4">Services</h3>
           <ul className="space-y-2 text-sm">
             <li>Luxury Trains</li>
             <li>Heritage Walks</li>
@@ -187,7 +201,7 @@ const Footer: React.FC = () => {
 
         {/* Contact */}
         <div>
-          <h3 className="text-white font-semibold mb-4">Contact Us</h3>
+          <h3 className="text-slate-900 font-semibold mb-4">Contact Us</h3>
           <ul className="space-y-3 text-sm">
             <li className="flex items-center gap-2"><MapPin size={16} className="text-primary-400" /> Lucknow, India</li>
             <li className="flex items-center gap-2"><Phone size={16} className="text-primary-400" /> +91 87918 98194, +91 93685 68267</li>

@@ -1,8 +1,7 @@
+import {SaveItem} from '../components/TravelActions'
 import {request} from '../services/api'
 import { useSearchParams as useFestivalQuery } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { 
   Calendar, 
   ChevronDown, 
@@ -38,14 +37,6 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
   return Math.round(R * c);
 }
 
-// --- Leaflet marker icon fix ---
-const DefaultIcon = new L.Icon({
-  iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-});
-L.Marker.prototype.options.icon = DefaultIcon;
 
 // --- DATA ARRAYS ---
 const festivalsData = [
@@ -1377,7 +1368,11 @@ const Festivals = () => {
                   </p>
                 </div>
 
-                <div className="mt-8 pt-8 border-t border-stone-100 flex justify-between items-center">
+                <div className="mt-8 pt-8 border-t border-stone-100 flex flex-wrap gap-2 justify-between items-center">
+                  <SaveItem item={{kind:selectedCard.cardType==='festival'?'Festival':'Place',title:selectedCard.name,
+                    city:'location' in selectedCard&&selectedCard.location!=='Pan-India'?selectedCard.location:undefined,
+                    body:[selectedCard.cardType==='festival'?selectedCard.month:'',selectedCard.cardType==='festival'?selectedCard.desc:selectedCard.description].filter(Boolean).join('\n'),
+                    path:'/festivals?search='+encodeURIComponent(selectedCard.name)}}/>
                   <button onClick={()=>shareCard(selectedCard.name)} className="text-stone-500 hover:text-stone-800 font-medium text-sm flex items-center gap-2">
                     <Share2 size={16} /> Share
                   </button>

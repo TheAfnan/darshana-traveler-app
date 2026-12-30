@@ -6,30 +6,9 @@ import {
   Siren, Share2, Battery, Plus, Trash2, CheckCircle2,
   Compass, Stethoscope, X, PhoneCall, Volume2
 } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
+import {CurrentPin,LocationReadout} from '../components/LocationReadout'
 
-const MapContainerComp = MapContainer as any;
-const TileLayerComp = TileLayer as any;
 
-// Fix Leaflet icon issue
-const iconUrl = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png';
-const iconShadow = 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png';
-
-let DefaultIcon = L.icon({
-    iconUrl,
-    shadowUrl: iconShadow,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
-});
-
-L.Marker.prototype.options.icon = DefaultIcon;
-
-interface Location {
-  lat: number;
-  lng: number;
-}
 
 interface EmergencyContact {
   id: string;
@@ -52,8 +31,6 @@ const DEFAULT_CONTACTS: EmergencyContact[] = [
 
 const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<'emergency' | 'women' | 'forest' | 'medical'>('emergency');
-  const [compassHeading, setCompassHeading] = useState(0);
-  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
   const [showFakeCall, setShowFakeCall] = useState(false);
   const [fakeCallRinging, setFakeCallRinging] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -85,33 +62,9 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
-  const {location,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,silentAlert}=useSafety(isOpen,showToast);
+  const {location,seconds,accuracy,altitude,compassHeading,batteryLevel,isSOSActive,sosCountdown,handleSOSClick,cancelSOS,sharing,shareLiveLocation,sharePin,silentAlert}=useSafety(isOpen,showToast);
 
 
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if ('getBattery' in navigator) {
-      (navigator as any).getBattery().then((battery: any) => {
-        setBatteryLevel(Math.round(battery.level * 100));
-        battery.addEventListener('levelchange', () => {
-          setBatteryLevel(Math.round(battery.level * 100));
-        });
-      });
-    }
-
-    const handleOrientation = (event: DeviceOrientationEvent) => {
-      if (event.alpha) {
-        setCompassHeading(event.alpha);
-      }
-    };
-    window.addEventListener('deviceorientation', handleOrientation);
-
-    return () => {
-      window.removeEventListener('deviceorientation', handleOrientation);
-    };
-  }, [isOpen]);
 
   // Audio Siren Effect
   useEffect(() => {
@@ -228,7 +181,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             className="fixed inset-0 z-[101] flex items-center justify-center p-3 sm:p-4 pointer-events-none font-sans"
           >
-            <div className="bg-slate-950 text-white w-full max-w-lg max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col pointer-events-auto border border-rose-500/20">
+            <div role="dialog" aria-modal="true" aria-label="Safety dashboard" className="bg-slate-950 text-white w-full max-w-lg max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col pointer-events-auto border border-rose-500/20">
               
               {/* Header */}
               <div className="bg-gradient-to-r from-slate-900 via-rose-950/40 to-slate-900 p-4 flex justify-between items-center border-b border-rose-500/20">
@@ -293,7 +246,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                       <Share2 className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing':'Share Location'}</div>
+                      <div className="font-semibold text-xs text-slate-200">{sharing?'Stop sharing · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Share Location'}</div>
                       <div className="text-[10px] text-slate-400">GPS Link</div>
                     </div>
                   </button>
@@ -419,7 +372,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                   {activeTab === 'women' && (
                     <div className="space-y-3">
                       <div className="bg-rose-500/10 border border-rose-500/30 p-3.5 rounded-xl">
-                        <h3 className="text-rose-400 font-bold text-xs uppercase tracking-wider mb-1">Safe Zone Silent Alert</h3>
+                        <h3 className="text-rose-400 font-bold text-xs uppercase tracking-wider mb-1">Emergency message</h3>
                         <p className="text-xs text-slate-300 mb-3">Share an urgent message with someone you choose.</p>
                         <button 
                           onClick={silentAlert}
@@ -430,8 +383,8 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-center text-xs">
                         <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
-                          <div className="text-xl font-bold text-emerald-400">12</div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">Verified Safe Zones</div>
+                          <a href="https://www.google.com/maps/search/?api=1&query=police+station+near+me" target="_blank" rel="noreferrer"
+                            className="text-sm font-bold text-emerald-400 underline">Find nearby police stations</a>
                         </div>
                         <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
                           <div className="text-xl font-bold text-rose-400">1091</div>
@@ -443,22 +396,10 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
 
                   {activeTab === 'forest' && (
                     <div className="space-y-3">
+                <LocationReadout sharePin={sharePin} point={location} accuracy={accuracy}/>
                       <div className="h-36 bg-slate-950 rounded-xl overflow-hidden relative border border-slate-800 shadow-inner">
                         {location ? (
-                          <MapContainerComp 
-                            key={`${location.lat}-${location.lng}`}
-                            center={[location.lat, location.lng]} 
-                            zoom={14} 
-                            style={{ height: '100%', width: '100%' }}
-                          >
-                            <TileLayerComp
-                              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                              attribution='&copy; OpenStreetMap contributors'
-                            />
-                            <Marker position={[location.lat, location.lng]}>
-                              <Popup>You are here!</Popup>
-                            </Marker>
-                          </MapContainerComp>
+                          <CurrentPin point={location}/>
                         ) : (
                           <div className="flex items-center justify-center h-full text-slate-500 text-xs">
                             Waiting for GPS permission or a signal…
@@ -470,7 +411,7 @@ const SafetyModal: React.FC<SafetyModalProps> = ({ isOpen, onClose }) => {
                           <Compass className="w-4 h-4 text-blue-400" />
                           <span className="text-slate-300">Compass Heading</span>
                         </div>
-                        <span className="font-mono text-sm font-bold text-blue-400">{Math.round(compassHeading)}°</span>
+                        <span className="font-mono text-sm font-bold text-blue-400">{compassHeading===null?'—':compassHeading+'°'}</span>
                       </div>
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import {SaveItem} from '../components/TravelActions'
 import {todayIndia} from '../services/travelDate'
 import {
 	Calendar,
@@ -1852,7 +1853,7 @@ const Lucknow: React.FC = () => {
 		</section>
 
 		{showItinerary && (
-			<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+			<div role="dialog" aria-modal="true" aria-label="Daily Itinerary" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
 				<div className="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl">
 					<button
 						type="button"
@@ -1873,7 +1874,8 @@ const Lucknow: React.FC = () => {
 						</header>
 
 						<div className="flex flex-wrap gap-3">
-							<button
+							<SaveItem item={{kind:'Plan',title:'Lucknow itinerary',date:arrivalDate,city:'Lucknow',body:itineraryCopyText,path:'/city/lucknow'}}/>
+              <button
 								type="button"
 								onClick={async()=>{try{await navigator.clipboard.writeText(itineraryCopyText);alert('Itinerary copied.')}catch{prompt('Copy itinerary',itineraryCopyText)}}}
 								className="flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 transition hover:border-teal-400 hover:text-teal-600"

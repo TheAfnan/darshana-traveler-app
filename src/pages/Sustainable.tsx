@@ -1,3 +1,4 @@
+import {SaveItem} from '../components/TravelActions'
 import {
   AlertCircle,
   ArrowRight,
@@ -12,16 +13,16 @@ import {
   Sparkles,
   Train,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEcoRewards } from '../context/EcoRewardsContext';
 import type { LocationSuggestion } from '../services/locationApi';
-import { formatLocationLabel, searchLocations } from '../services/locationApi';
+import { formatLocationLabel } from '../services/locationApi';
 import { 
   calculateDistance, 
   calculateEmissions, 
   estimateDuration, 
-  resolveCityCoordinates 
+  getCityByName, INDIAN_CITIES, SPEED_FACTORS, resolveCityCoordinates
 } from '../types/greenRoute';
 
 interface RouteOption {
@@ -76,29 +77,39 @@ const getRouteSummary = (routes: RouteOption[]) => {
   };
 };
 
+// Only suggest places for which this estimator has coordinates.
+function suggestionsFor(input:string):LocationSuggestion[]{
+  const query=input.trim().toLowerCase()
+  if(!query)return []
+  const exact=getCityByName(query)
+  return INDIAN_CITIES.filter(city=>city===exact||[city.name,city.state].join(', ').toLowerCase().includes(query))
+    .sort((a,b)=>Number(b===exact)-Number(a===exact)).slice(0,8)
+    .map(({name,state})=>({id:name,name,state,type:'city',value:name+', '+state}))
+}
+
 const Sustainable: React.FC = () => {
   const { points, tier } = useEcoRewards();
+  const [sort,setSort]=useState('recommended')
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [loading, setLoading] = useState(false);
   const [routeData, setRouteData] = useState<RouteResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [fromSuggestions, setFromSuggestions] = useState<LocationSuggestion[]>([]);
-  const [toSuggestions, setToSuggestions] = useState<LocationSuggestion[]>([]);
+  const fromSuggestions=suggestionsFor(from)
+  const toSuggestions=suggestionsFor(to)
   const [activeField, setActiveField] = useState<'from' | 'to' | null>(null);
-  const [searchingField, setSearchingField] = useState<'from' | 'to' | null>(null);
+  useEffect(()=>{setRouteData(null);setError(null)},[from,to])
   const plannerRef = useRef<HTMLDivElement>(null);
 
   const handleSwap = () => {
     const temp = from;
+    closeSuggestions();
     setFrom(to);
     setTo(temp);
   };
 
   const closeSuggestions = () => {
     setActiveField(null);
-    setFromSuggestions([]);
-    setToSuggestions([]);
   };
 
   useEffect(() => {
@@ -112,52 +123,11 @@ const Sustainable: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const runSearch = useCallback(async (field: 'from' | 'to', value: string) => {
-    const query = value.trim();
-
-    if (!query) {
-      if (field === 'from') {
-        setFromSuggestions([]);
-      } else {
-        setToSuggestions([]);
-      }
-      return;
-    }
-
-    setSearchingField(field);
-    try {
-      const results = await searchLocations(query);
-      if (field === 'from') {
-        setFromSuggestions(results);
-      } else {
-        setToSuggestions(results);
-      }
-    } catch (searchError) {
-      console.error('Location search error:', searchError);
-    } finally {
-      setSearchingField((current) => (current === field ? null : current));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeField !== 'from') return;
-    const handle = window.setTimeout(() => runSearch('from', from), 250);
-    return () => window.clearTimeout(handle);
-  }, [from, activeField, runSearch]);
-
-  useEffect(() => {
-    if (activeField !== 'to') return;
-    const handle = window.setTimeout(() => runSearch('to', to), 250);
-    return () => window.clearTimeout(handle);
-  }, [to, activeField, runSearch]);
-
   const handleSelectSuggestion = (field: 'from' | 'to', suggestion: LocationSuggestion) => {
     if (field === 'from') {
       setFrom(suggestion.value);
-      setFromSuggestions([]);
     } else {
       setTo(suggestion.value);
-      setToSuggestions([]);
     }
     setActiveField(null);
     setError(null);
@@ -187,7 +157,12 @@ const Sustainable: React.FC = () => {
       const fromCoords = resolveCityCoordinates(origin);
       const toCoords = resolveCityCoordinates(destination);
 
-      // Real geographic distance with road/rail highway curvature factor (1.18x)
+      if(fromCoords.lat===toCoords.lat&&fromCoords.lng===toCoords.lng){
+        setError('Choose two different cities.')
+        return
+      }
+
+      // Estimated distance with road/rail highway curvature factor (1.18x)
       const straightLineKm = calculateDistance(fromCoords, toCoords);
       const roadDistanceKm = Math.max(25, Math.round(straightLineKm * 1.18));
 
@@ -213,7 +188,7 @@ const Sustainable: React.FC = () => {
         {
           mode: 'Train',
           duration: trainDuration,
-          durationHours: Math.round((roadDistanceKm / 80) * 10) / 10,
+          durationHours: roadDistanceKm / SPEED_FACTORS.train,
           distance: roadDistanceKm,
           cost: trainCost,
           co2: trainCo2,
@@ -225,7 +200,7 @@ const Sustainable: React.FC = () => {
         {
           mode: 'Bus',
           duration: busDuration,
-          durationHours: Math.round((roadDistanceKm / 55) * 10) / 10,
+          durationHours: roadDistanceKm / SPEED_FACTORS.bus,
           distance: roadDistanceKm,
           cost: busCost,
           co2: busCo2,
@@ -236,13 +211,12 @@ const Sustainable: React.FC = () => {
         {
           mode: 'Car (Personal / Cab)',
           duration: carDuration,
-          durationHours: Math.round((roadDistanceKm / 70) * 10) / 10,
+          durationHours: roadDistanceKm / SPEED_FACTORS.car,
           distance: roadDistanceKm,
           cost: carCost,
           co2: carCo2,
           ecoRating: 4.5,
           ecoReward: 10,
-          isFastest: roadDistanceKm < 350,
         },
       ];
 
@@ -251,16 +225,17 @@ const Sustainable: React.FC = () => {
         routes.push({
           mode: 'Flight (Domestic)',
           duration: flightDuration,
-          durationHours: Math.round((roadDistanceKm / 500 + 2.0) * 10) / 10,
+          durationHours: roadDistanceKm / SPEED_FACTORS.flight,
           distance: roadDistanceKm,
           cost: flightCost,
           co2: flightCo2,
           ecoRating: 2.5,
           ecoReward: 0,
-          isFastest: true,
         });
       }
 
+      const fastest=routes.reduce((a,b)=>a.durationHours<=b.durationHours?a:b)
+      fastest.isFastest=true
       const calculatedData: RouteResponse = {
         from: { name: origin, coordinates: { lat: fromCoords.lat, lon: fromCoords.lng } },
         to: { name: destination, coordinates: { lat: toCoords.lat, lon: toCoords.lng } },
@@ -271,7 +246,7 @@ const Sustainable: React.FC = () => {
       setRouteData(calculatedData);
     } catch (err) {
       console.error('Error planning route:', err);
-      setError('Failed to calculate routes. Please try again later.');
+      setError(err instanceof Error?err.message:'Select an origin and destination from the suggestions.');
     } finally {
       setLoading(false);
     }
@@ -382,22 +357,17 @@ const Sustainable: React.FC = () => {
               id="origin-input"
               type="text" 
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Escape')closeSuggestions()}}
+              onChange={e=>{setActiveField('from');setFrom(e.target.value)}}
               onFocus={() => {
                 setActiveField('from');
-                runSearch('from', from);
               }}
               placeholder="e.g., New Delhi"
               className="w-full px-4 py-3 rounded-lg border border-stone-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-            {activeField === 'from' && (
-              <div className="absolute z-30 mt-2 w-full rounded-lg border border-stone-200 bg-white shadow-lg max-h-72 overflow-y-auto">
-                {searchingField === 'from' && (
-                  <div className="px-4 py-3 text-sm text-stone-500 flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin" /> Searching...
-                  </div>
-                )}
-                {searchingField !== 'from' && fromSuggestions.length === 0 && from.trim().length > 2 && (
+            {activeField === 'from' && from.trim() && !getCityByName(from) && (
+              <div className="relative md:absolute z-30 mt-2 w-full rounded-lg border border-stone-200 bg-white shadow-lg max-h-72 overflow-y-auto">
+                {fromSuggestions.length === 0 && from.trim().length > 2 && (
                   <div className="px-4 py-3 text-sm text-stone-500">No matches found</div>
                 )}
                 {fromSuggestions.map((suggestion) => (
@@ -405,7 +375,7 @@ const Sustainable: React.FC = () => {
                     key={suggestion.id}
                     type="button"
                     className="w-full text-left px-4 py-3 text-sm hover:bg-teal-50 flex items-start gap-3"
-                    onMouseDown={(event) => {
+                    onClick={(event) => {
                       event.preventDefault();
                       handleSelectSuggestion('from', suggestion);
                     }}
@@ -438,22 +408,17 @@ const Sustainable: React.FC = () => {
               id="destination-input"
               type="text" 
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Escape')closeSuggestions()}}
+              onChange={e=>{setActiveField('to');setTo(e.target.value)}}
               onFocus={() => {
                 setActiveField('to');
-                runSearch('to', to);
               }}
               placeholder="e.g., Jaipur"
               className="w-full px-4 py-3 rounded-lg border border-stone-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-            {activeField === 'to' && (
-              <div className="absolute z-30 mt-2 w-full rounded-lg border border-stone-200 bg-white shadow-lg max-h-72 overflow-y-auto">
-                {searchingField === 'to' && (
-                  <div className="px-4 py-3 text-sm text-stone-500 flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin" /> Searching...
-                  </div>
-                )}
-                {searchingField !== 'to' && toSuggestions.length === 0 && to.trim().length > 2 && (
+            {activeField === 'to' && to.trim() && !getCityByName(to) && (
+              <div className="relative md:absolute z-30 mt-2 w-full rounded-lg border border-stone-200 bg-white shadow-lg max-h-72 overflow-y-auto">
+                {toSuggestions.length === 0 && to.trim().length > 2 && (
                   <div className="px-4 py-3 text-sm text-stone-500">No matches found</div>
                 )}
                 {toSuggestions.map((suggestion) => (
@@ -461,7 +426,7 @@ const Sustainable: React.FC = () => {
                     key={suggestion.id}
                     type="button"
                     className="w-full text-left px-4 py-3 text-sm hover:bg-teal-50 flex items-start gap-3"
-                    onMouseDown={(event) => {
+                    onClick={(event) => {
                       event.preventDefault();
                       handleSelectSuggestion('to', suggestion);
                     }}
@@ -509,8 +474,19 @@ const Sustainable: React.FC = () => {
             <p className="text-stone-600 flex flex-wrap items-center gap-2 text-sm md:text-base">
               <span className="flex items-center gap-1"><MapPin size={16} /> {formatNumber(routeData.distance)} km</span>
             </p>
+            <p className="mt-1 text-xs text-slate-500">Estimates per traveler. Time excludes transfers and airport check-in. Check schedules and fares with the operator.</p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-3">
+            <select className="rounded-xl border bg-white p-2 text-sm" aria-label="Compare transport options" value={sort} onChange={e=>setSort(e.target.value)}>
+              <option value="recommended">Recommended</option>
+              <option value="cost">Lowest fare</option>
+              <option value="durationHours">Fastest</option>
+              <option value="co2">Lowest emissions</option>
+            </select>
+            <SaveItem item={{kind:'Route',title:routeData.from.name+' → '+routeData.to.name,city:routeData.to.name,
+              body:'Estimated options\n'+routeData.routes.map(opt=>opt.mode+' · '+opt.duration+' · ₹'+formatCurrency(opt.cost)+' · '+formatNumber(opt.co2)+' kg CO₂').join('\n'),path:'/sustainable'}}/>
+          </div>
           {(() => {
             const summary = getRouteSummary(routeData.routes);
             if (!summary) return null;
@@ -557,7 +533,7 @@ const Sustainable: React.FC = () => {
       {/* Results Grid */}
       {routeData && routeData.routes && routeData.routes.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          {routeData.routes.map((opt, idx) => (
+          {[...routeData.routes].sort((a,b)=>sort==='recommended'?0:a[sort]-b[sort]).map((opt, idx) => (
             <div
               key={idx}
               className={`relative bg-white p-6 rounded-xl shadow-sm border-2 transition hover:shadow-md ${
