@@ -1,4 +1,6 @@
 import {useCheckoutOptions} from '../../services/razorpay'
+import {AvailabilityHint} from '../Booking/AvailabilityHint'
+import {createPortal} from 'react-dom'
 import {useAuth} from '../../context/AuthContext'
 import { reserve } from '../../services/reserve';
 import { todayIndia } from '../../services/travelDate';
@@ -1056,11 +1058,12 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
       </div>
 
       {/* 1. ITINERARY PREVIEW MODAL */}
-      {selectedItineraryPackage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+      {selectedItineraryPackage && createPortal(
+        <div role="dialog" aria-label="Package itinerary" onKeyDown={e=>{if(e.key==='Escape')setSelectedItineraryPackage(null)}}
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto overscroll-contain">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 relative shadow-2xl border border-stone-200">
             <button 
-              onClick={() => setSelectedItineraryPackage(null)}
+              autoFocus aria-label="Close itinerary" onClick={() => setSelectedItineraryPackage(null)}
               className="absolute top-4 right-4 p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 transition cursor-pointer"
             >
               <X size={20} />
@@ -1146,15 +1149,16 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
 
             </div>
           </div>
-        </div>
+        </div>,document.body
       )}
 
       {/* 2. INTERACTIVE PACKAGE BOOKING & CUSTOMIZATION MODAL */}
-      {bookingPackage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md overflow-y-auto">
+      {bookingPackage && createPortal(
+        <div role="dialog" aria-label="Package reservation" onKeyDown={e=>{if(e.key==='Escape'&&!isSubmitting)setBookingPackage(null)}}
+          className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md overflow-y-auto overscroll-contain">
           <div className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-7 relative shadow-2xl border border-stone-200/80">
             <button 
-              onClick={() => setBookingPackage(null)}
+              autoFocus aria-label="Close reservation" disabled={isSubmitting} onClick={() => setBookingPackage(null)}
               className="absolute top-4 right-4 p-2 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 transition cursor-pointer"
             >
               <X size={18} />
@@ -1196,7 +1200,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                       <span className="font-bold text-sm text-stone-900">{travelersCount} {travelersCount === 1 ? 'Person' : 'People'}</span>
                       <button 
                         type="button"
-                        onClick={() => setTravelersCount(travelersCount + 1)}
+                        onClick={() => setTravelersCount(Math.min(20,travelersCount + 1))}
                         className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm flex items-center justify-center cursor-pointer"
                       >
                         +
@@ -1212,10 +1216,13 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                     <input 
                       type="date" min={todayIndia()}
                       value={travelDate}
-                      onChange={(e) => setTravelDate(e.target.value)}
+                      onChange={(e) => {setTravelDate(e.target.value);setBookingError('')}}
                       className="w-full bg-white px-3 py-1.5 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-800 outline-none focus:border-amber-600"
                       required
                     />
+                    {ready&&<AvailabilityHint
+                      selection={{product:bookingPackage.id,date:travelDate,guests:travelersCount,pay:canPay,addons:selectedAddons}}
+                      total={calculateTotal()} onDate={date=>{setTravelDate(date);setBookingError('')}}/>}
                   </div>
                 </div>
 
@@ -1236,7 +1243,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                         />
                         <span className="font-medium text-stone-800">Certified Local Historian / Guide</span>
                       </div>
-                      <span className="font-semibold text-stone-600">+₹1,500</span>
+                      <span className="whitespace-nowrap font-semibold text-stone-600">+₹1,500</span>
                     </label>
 
                     <label className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-stone-200/80 cursor-pointer hover:border-stone-300">
@@ -1249,7 +1256,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                         />
                         <span className="font-medium text-stone-800">Heritage Food Tasting Walk Pass</span>
                       </div>
-                      <span className="font-semibold text-stone-600">+₹800/person</span>
+                      <span className="whitespace-nowrap font-semibold text-stone-600">+₹800/person</span>
                     </label>
 
                     <label className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-stone-200/80 cursor-pointer hover:border-stone-300">
@@ -1262,7 +1269,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
                         />
                         <span className="font-medium text-stone-800">Professional Travel Photography Session (50 HD Photos)</span>
                       </div>
-                      <span className="font-semibold text-stone-600">+₹2,200</span>
+                      <span className="whitespace-nowrap font-semibold text-stone-600">+₹2,200</span>
                     </label>
                   </div>
                 </div>
@@ -1385,7 +1392,7 @@ const TourPackagesSection: React.FC<TourPackagesSectionProps> = ({
             )}
 
           </div>
-        </div>
+        </div>,document.body
       )}
 
     </section>

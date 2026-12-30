@@ -34,3 +34,6 @@ jobs:
       - run: node tests/checkout.mjs
         env:
           BROWSER_CHANNEL: chrome
+      - run: node tests/booking-tools.mjs
+        env:
+          BROWSER_CHANNEL: chrome

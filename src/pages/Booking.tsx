@@ -32,6 +32,8 @@ import { useAuth } from '../context/AuthContext';
 import { useEcoRewards } from '../context/EcoRewardsContext';
 import {reserve} from '../services/reserve';
 import {todayIndia} from '../services/travelDate';
+import {AvailabilityHint} from '../components/Booking/AvailabilityHint'
+const stays=new Set(['taj-palace','jaipur-haveli','goa-villa'])
 const linkedOffers=[
   {
     "id": "taj-palace",
@@ -181,7 +183,7 @@ export const Booking: React.FC = () => {
     searchParams.get('destination') || searchParams.get('city') || 'Lucknow, Uttar Pradesh'
   );
   const [travelDate, setTravelDate] = useState<string>(
-    searchParams.get('date') || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
+    searchParams.get('date') || todayIndia(new Date(Date.now() + 86400000 * 2))
   );
   const [guestCount, setGuestCount] = useState<number>(
     Math.max(1,Math.min(20,parseInt(searchParams.get('guests') || '2') || 2))
@@ -248,7 +250,9 @@ export const Booking: React.FC = () => {
 
   // Price Calculations
   const activePackage = packages.find(p => p.id === selectedPkgId) || PACKAGES[1];
-  const basePrice = activePackage.pricePerPerson * (offer && selectedPkgId===offer.id && ['taj-palace','jaipur-haveli','goa-villa'].includes(offer.id)?Math.ceil(guestCount/2):guestCount);
+  const byRoom=stays.has(activePackage.id)
+  const units=byRoom?Math.ceil(guestCount/2):guestCount
+  const basePrice = activePackage.pricePerPerson * units
   const guideAddonPrice = addDedicatedGuide ? 800 : 0;
   const subtotal = basePrice + guideAddonPrice;
   const taxesGst = Math.round(subtotal * 0.05); // 5% GST
@@ -623,7 +627,7 @@ export const Booking: React.FC = () => {
                         
                         <div>
                           <span className="text-xl font-extrabold text-slate-900">₹{pkg.pricePerPerson}</span>
-                          <span className="text-[11px] text-slate-500 font-medium"> / person</span>
+                          <span className="text-[11px] text-slate-500 font-medium"> / {stays.has(pkg.id)?'room':'person'}</span>
                         </div>
 
                         {/* Upfront Eco Point Badge */}
@@ -699,13 +703,16 @@ export const Booking: React.FC = () => {
                     type="date"
                     required
                     value={travelDate} min={todayIndia()}
-                    onChange={(e) => setTravelDate(e.target.value)}
+                    onChange={(e) => {setTravelDate(e.target.value);setPaymentError('')}}
                     onBlur={() => handleBlur('travelDate')}
                     className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs text-slate-900 font-medium focus:outline-none focus:border-orange-600"
                   />
                   {touched.travelDate && errors.travelDate && (
                     <span className="text-[11px] text-rose-600 mt-1 block">{errors.travelDate}</span>
                   )}
+                  {ready&&<AvailabilityHint
+                    selection={{product:activePackage.id,date:travelDate,destination,guests:guestCount,pay:canPay,addons:{guide:addDedicatedGuide}}}
+                    total={grandTotal} onDate={date=>{setTravelDate(date);setPaymentError('')}}/>}
                 </div>
 
                 {/* Number of Travelers */}
@@ -886,7 +893,7 @@ export const Booking: React.FC = () => {
               {/* Breakdown */}
               <div className="space-y-2.5 text-xs text-slate-600">
                 <div className="flex justify-between">
-                  <span>Base Price ({guestCount} Guest{guestCount > 1 ? 's' : ''})</span>
+                  <span>Base Price ({units} {byRoom?'Room':'Guest'}{units > 1 ? 's' : ''})</span>
                   <span className="font-semibold text-slate-900">₹{basePrice}</span>
                 </div>
 
