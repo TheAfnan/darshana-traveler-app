@@ -30,6 +30,9 @@ const LoginOverlay: React.FC = () => {
 
     if (!dismissed) {
       const timer = setTimeout(() => {
+        // The email field takes focus when the prompt opens. Don't redirect
+        // keystrokes from an active booking form, chat or reservation dialog.
+        if (document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
         setShowModal(true);
       }, 700);
       return () => clearTimeout(timer);

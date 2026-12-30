@@ -59,6 +59,20 @@ await page.route('**/*',async route=>{
   return route.fulfill({json,headers:{'Access-Control-Allow-Origin':host}})
 })
 try{
+  if(!live){
+    const typing=await browser.newPage({viewport:{width:390,height:844}})
+    await typing.route('**/*',r=>new URL(r.request().url()).origin===host?r.continue():r.abort())
+    await typing.clock.install({time:new Date('2027-03-10T12:00:00Z')})
+    await typing.clock.pauseAt(new Date('2027-03-10T12:01:00Z'))
+    await typing.goto(host+'/#/booking',{waitUntil:'domcontentloaded'})
+    const name=typing.getByPlaceholder('e.g. Aryan Sharma')
+    await name.fill('DarShana')
+    await typing.clock.fastForward(900)
+    await typing.keyboard.type(' Guest')
+    assert.equal(await name.inputValue(),'DarShana Guest')
+    await typing.close()
+    console.log('Guest form retains keyboard focus')
+  }
   await page.goto(host+'/#/booking?destination=Taj%20Palace%2C%20Delhi&guests=3&date='+travel,{waitUntil:'domcontentloaded'})
   await page.getByText('Base Price (2 Rooms)',{exact:true}).waitFor()
   if(!live){
