@@ -58,7 +58,7 @@ const YatraShayak: React.FC<YatraShayakProps> = ({ onSafetyClick }) => {
     }, 1000);
   };
 
-  useEffect(()=>{if(location.pathname==='/saved')setIsOpen(false)},[location.pathname])
+  useEffect(()=>{setIsOpen(false);setShowKeyModal(false)},[location.pathname])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

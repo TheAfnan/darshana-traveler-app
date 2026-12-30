@@ -1,3 +1,4 @@
+import {narrate} from '../services/narration'
 import {Bookmark,BookmarkCheck,MessagesSquare,Volume2,Square} from 'lucide-react'
 import {Link} from 'react-router-dom'
 import {useTranslation} from 'react-i18next'
@@ -28,31 +29,19 @@ export function ReadAloud({value}:{value:string}){
   const {t}=useTranslation()
   const [speaking,setSpeaking]=useState(false)
   const [failed,setFailed]=useState(false)
-  const current=useRef<SpeechSynthesisUtterance>()
-  function stop(){
-    if(current.current){
-      current.current=undefined
-      speechSynthesis.cancel()
-    }
-    setSpeaking(false)
-  }
-  useEffect(()=>{setFailed(false);return stop},[value])
-  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return null
-  function play(){
-    if(speaking){stop();return}
+  const current=useRef<()=>void>()
+  useEffect(()=>{
     setFailed(false)
-    const utterance=new SpeechSynthesisUtterance(value.replace(/[*#]/g,''))
-    utterance.lang=/[\u0900-\u097f]/.test(value)?'hi-IN':'en-IN'
-    utterance.onend=utterance.onerror=e=>{
-      if(current.current!==utterance)return
-      current.current=undefined
-      setSpeaking(false)
-      if(e.type==='error'&&!['interrupted','canceled'].includes((e as SpeechSynthesisErrorEvent).error))setFailed(true)
-    }
-    current.current=utterance
-    speechSynthesis.cancel()
+    return ()=>current.current?.()
+  },[value])
+  function play(){
+    if(speaking){current.current?.();return}
+    setFailed(false)
     setSpeaking(true)
-    speechSynthesis.speak(utterance)
+    current.current=narrate(value,error=>{
+      setFailed(error)
+      setSpeaking(false)
+    })
   }
   return <><button type="button" onClick={play} className={action}>{speaking?<Square size={13}/>:<Volume2 size={14}/>}
     {speaking?t('Stop'):t('Listen')}</button>

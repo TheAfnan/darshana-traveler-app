@@ -43,7 +43,7 @@ export async function getChatResponse(entries:ChatEntry[],question:string,prefer
       if (answer?.trim()) return answer.trim();
     } catch { /* Continue with the app's configured assistant. */ }
     try {
-      const data=await request<{text:string;source?:string}>('/ai/chat','POST',{message,history,lang},20000);
+      const data=await request<{text:string;source?:string}>('/ai/chat','POST',{message,history,lang},35000);
       if (typeof data.text==='string' && data.text.trim()) {
         if(data.source!=='guide')return data.text.trim();
         guide=data.text.trim();
@@ -64,7 +64,7 @@ export async function translateText(text:string,targetLang:'en'|'hi'):Promise<st
     }catch{ /* Retry on the app service. */ }
   }
   try{
-    const data=await request<{text:string}>('/ai/translate','POST',{text,target:targetLang},20000);
+    const data=await request<{text:string}>('/ai/translate','POST',{text,target:targetLang},32000);
     if(data.text?.trim())return data.text.trim();
   }catch{}
   return targetLang==='hi'?'अभी अनुवाद उपलब्ध नहीं है। कृपया फिर कोशिश करें।':'Translation unavailable. Please try again.';

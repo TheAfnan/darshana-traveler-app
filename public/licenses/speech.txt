@@ -1,0 +1,9 @@
+DarShana uses the standalone eSpeak NG command line program when the browser
+cannot provide a voice. No text is sent to a speech server by this fallback.
+
+eSpeak NG, copyright its contributors. WebAssembly package espeak-ng 1.0.2
+by Ian Armour, distributed unmodified under GPL-3.0-or-later.
+License available at /licenses/espeak-ng.txt
+Source and build instructions at https://github.com/ianmarmour/espeak-ng.js
+Engine sources at https://github.com/espeak-ng/espeak-ng
+Package at https://registry.npmjs.org/espeak-ng/-/espeak-ng-1.0.2.tgz

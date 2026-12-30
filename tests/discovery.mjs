@@ -25,7 +25,7 @@ await page.addInitScript(()=>{
     clearWatch(){},getCurrentPosition(_ok,fail){fail?.({code:1})}
   }})
   if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{throw new Error('Test camera disabled')}
-  Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},speak(u){window.spoken=u.text}}})
+  Object.defineProperty(window,'speechSynthesis',{value:{getVoices(){return []},cancel(){},speak(u){window.spoken=u.text}}})
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}})
 })
 await page.route('**/*',async route=>{
